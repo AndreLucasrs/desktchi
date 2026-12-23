@@ -47,6 +47,12 @@ Recurring events are expanded with [rrule](https://github.com/jkbrzt/rrule) 2.8.
 - macOS builds use Tauri's private API for transparency, so they can't go to the Mac App Store as is. Unsigned builds need "Open Anyway" in System Settings → Privacy & Security.
 - Linux is not supported: idle time always reads as active, and Wayland blocks moving windows.
 
+## Contributing
+
+The Caramelo Tech [contributing guide](https://github.com/caramelotech/.github/blob/main/.github/CONTRIBUTING.md), in Portuguese, covers the path from fork to pull request. Run `npm test` before opening yours.
+
 ## License
 
 [MIT](LICENSE) © 2026 Caramelo Tech. The vendored [rrule](https://github.com/jkbrzt/rrule) keeps its own license in [`src/vendor/rrule.LICENCE`](src/vendor/rrule.LICENCE).
+
+A [Caramelo Tech](https://caramelotech.com.br) project.
