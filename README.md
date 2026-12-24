@@ -4,6 +4,8 @@ A small pet that lives on your desktop. It starts as an egg, hatches after a whi
 
 Prototype. Built with [Tauri 2](https://tauri.app) for Windows and macOS. Created by [@derrihuizabelle](https://github.com/derrihuizabelle).
 
+**[Try it in your browser](https://caramelotech.com.br/desktchi/)** (page in Portuguese, app in English).
+
 <p align="center">
   <img src="docs/demo.gif" alt="Demo: an egg on the desktop hatches into a green pet, which later walks around the screen asking for a break, is clicked to snooze, and then shows meeting alerts in a speech bubble" width="720">
 </p>
