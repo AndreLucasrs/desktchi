@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "tauri dev",
     "build": "tauri build",
-    "test": "node --test src/*.test.js"
+    "test": "node --test src/*.test.js",
+    "site": "node -e \"fs.cpSync('src', 'site/app', { recursive: true })\""
   },
   "devDependencies": {
     "@tauri-apps/cli": "^2",

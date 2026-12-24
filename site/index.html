@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="pt-BR" data-projeto="desktchi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Desktchi: o pet que pede para você fazer uma pausa</title>
+  <meta name="description" content="Um pet de mesa para Windows e macOS que pede pausas e avisa das reuniões. Teste o Desktchi no navegador.">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;600;700&display=swap">
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="familia.css">
+  <link rel="stylesheet" href="site.css">
+  <script>
+    try {
+      const tema = localStorage.getItem('ct-tema');
+      if (tema) document.documentElement.dataset.tema = tema;
+    } catch {}
+  </script>
+</head>
+<body>
+  <a class="pular" href="#conteudo">Pular para o conteúdo</a>
+
+  <header class="topo largura">
+    <span class="marca"><img src="icon.svg" alt="" width="32" height="32">Desktchi</span>
+    <nav aria-label="Principal">
+      <a href="#rodar">Como rodar</a>
+      <a href="https://github.com/caramelotech/desktchi">GitHub</a>
+      <button class="tema" id="tema" type="button" aria-label="Trocar entre tema claro e escuro" title="Trocar tema">
+        <svg class="so-claro" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11Z"/></svg>
+        <svg class="so-escuro" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>
+      </button>
+    </nav>
+  </header>
+
+  <main id="conteudo">
+    <section class="abertura largura">
+      <h1>Um pet na sua tela que pede para você fazer uma pausa</h1>
+      <p class="chamada">O Desktchi nasce de um ovo e fica quietinho no canto. Quando você passa horas no computador, ele sai andando até você descansar. Ele também avisa das reuniões.</p>
+    </section>
+
+    <section class="largura" aria-labelledby="demo-titulo">
+      <h2 class="so-leitor" id="demo-titulo">Demonstração</h2>
+      <div class="controles">
+        <button class="botao principal" id="ovo" type="button" data-comando="hatch-now">Chocar o ovo</button>
+        <button class="botao discreto" type="button" data-comando="test-break">Testar a pausa</button>
+        <button class="botao discreto" type="button" data-comando="test-meeting">Testar o aviso de reunião</button>
+        <button class="botao discreto" type="button" id="abrir-ajustes">Abrir ajustes</button>
+      </div>
+      <div class="mesa" id="mesa">
+        <iframe id="pet" class="janela-pet" title="Pet do Desktchi"></iframe>
+        <div id="ajustes" class="janela-ajustes" hidden>
+          <div class="barra-titulo">
+            <span>Desktchi settings</span>
+            <button type="button" id="fechar-ajustes" aria-label="Fechar ajustes">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
+            </button>
+          </div>
+          <iframe title="Ajustes do Desktchi"></iframe>
+        </div>
+        <p id="aviso" class="aviso" role="status" hidden></p>
+        <button class="botao discreto reabrir" id="reabrir" type="button" hidden>Abrir o Desktchi de novo</button>
+        <div class="barra-tarefas" aria-hidden="true"><span id="relogio"></span></div>
+      </div>
+      <p class="legenda nota">Este é o código do próprio app rodando no navegador, por enquanto só em inglês. Arraste o pet com o mouse, clique nele para adiar a pausa ou use o botão direito para abrir os ajustes. Nada do que você mudar aqui fica salvo.</p>
+      <noscript><p class="legenda">A demonstração precisa de JavaScript. Você também pode <a href="https://github.com/caramelotech/desktchi#desktchi">ver a animação no GitHub</a>.</p></noscript>
+    </section>
+
+    <section class="largura" aria-labelledby="dia-titulo">
+      <h2 id="dia-titulo">Um dia com ele</h2>
+      <dl class="dia">
+        <div>
+          <dt>2 min</dt>
+          <dd><strong>O ovo choca.</strong> O pet nasce e fica parado onde você deixar.</dd>
+        </div>
+        <div>
+          <dt>5 h</dt>
+          <dd><strong>Ele pede uma pausa.</strong> Depois desse tempo de uso, o pet anda pela tela. Um clique adia o pedido por 15 minutos.</dd>
+        </div>
+        <div>
+          <dt>10 min</dt>
+          <dd><strong>A pausa conta.</strong> Fique esse tempo sem usar o teclado e o mouse, e a contagem recomeça do zero.</dd>
+        </div>
+        <div>
+          <dt>5 min</dt>
+          <dd><strong>A reunião vai começar.</strong> Com o link do seu calendário (.ics), ele avisa antes e na hora de cada evento.</dd>
+        </div>
+      </dl>
+      <p class="legenda">Esses são os valores iniciais. Você muda todos nos ajustes.</p>
+    </section>
+
+    <section class="largura duas" aria-label="Privacidade e limites">
+      <div>
+        <h2>O que ele sabe de você</h2>
+        <p>O Desktchi pergunta ao sistema há quanto tempo você não usa o teclado ou o mouse. Ele não lê o que você digita.</p>
+        <p>O link do calendário fica criptografado no cofre de senhas do sistema: o Gerenciador de Credenciais no Windows e as Chaves no macOS.</p>
+      </div>
+      <div>
+        <h2>O que ainda não funciona</h2>
+        <p>O Desktchi é um protótipo. Ele não roda no Linux, e a área transparente em volta do pet ainda recebe os cliques.</p>
+        <p>Ainda não publicamos um instalador. Por enquanto, você roda pelo código.</p>
+      </div>
+    </section>
+
+    <section class="largura" id="rodar" aria-labelledby="rodar-titulo">
+      <h2 id="rodar-titulo">Como rodar</h2>
+      <p>Instale o <a href="https://nodejs.org">Node 22</a> e o <a href="https://rustup.rs">Rust</a>. No Windows, o Rust também precisa das ferramentas de C++ do Visual Studio. Depois, rode no terminal:</p>
+      <pre tabindex="0" aria-label="Comandos para rodar"><code>git clone https://github.com/caramelotech/desktchi
+cd desktchi
+npm install
+npm run dev</code></pre>
+      <p>A primeira vez demora mais, porque o Rust compila o app inteiro. Se aparecer <code>cargo: program not found</code>, abra um terminal novo e confira se o Rust foi instalado.</p>
+      <p>Quer melhorar o Desktchi? <a href="https://github.com/caramelotech/.github/blob/main/.github/CONTRIBUTING.md">Leia o guia de contribuição</a> ou <a href="https://github.com/caramelotech/desktchi/issues">abra uma issue</a>.</p>
+    </section>
+  </main>
+
+  <footer class="rodape largura">
+    <span>Desktchi, um projeto <a href="https://caramelotech.com.br">Caramelo Tech</a></span>
+    <span>Código aberto, <a href="https://github.com/caramelotech/desktchi/blob/main/LICENSE">licença MIT</a></span>
+  </footer>
+
+  <script src="demo.js"></script>
+</body>
+</html>
