@@ -92,6 +92,7 @@ window.attachTauri = (win, label) => {
   win.__TAURI__ = {
     core: { invoke: async (name, args) => commands[name](args) },
     event: { emit, listen },
+    app: { getVersion: async () => 'demo' },
     window: {
       getCurrentWindow: () => (label === 'main' ? petWindow : settingsWindow),
       Window: { getByLabel: async () => settingsWindow },
@@ -115,7 +116,7 @@ async function boot() {
     const [pet, settings] = await Promise.all([page('index.html', 'main'), page('settings.html', 'settings')]);
     listeners = [];
     listen('settings-current', ({ payload }) => {
-      const hatched = payload.status.egg === 'Hatched';
+      const { hatched } = payload.status;
       eggButton.textContent = hatched ? 'Começar com outro ovo' : 'Chocar o ovo';
       eggButton.dataset.comando = hatched ? 'reset-egg' : 'hatch-now';
     });
@@ -145,6 +146,9 @@ $('abrir-ajustes').addEventListener('click', openSettings);
 $('fechar-ajustes').addEventListener('click', () => { settingsWindow.hide(); $('abrir-ajustes').focus(); });
 $('reabrir').addEventListener('click', boot);
 new ResizeObserver(() => movePet(pos)).observe(desk);
+
+// The settings page only asks for news while it is open, and the egg button needs them too.
+setInterval(() => emit('settings-request'), 5000);
 
 const clock = () => { $('relogio').textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
 clock();
