@@ -56,6 +56,21 @@
             <button type="button" id="reset-notes-dir">Use the default</button>
           </div>
         </div>
+        <label>Summary, decisions, tasks and diagram
+          <select name="summary" aria-describedby="summary-help">
+            <option value="off">Off: transcript only</option>
+            <option value="ollama">Ollama, on this computer</option>
+            <option value="claude">Claude API: sends the transcript to Anthropic</option>
+          </select>
+        </label>
+        <small id="summary-help">Ollama runs on this computer and needs the Ollama app. Claude needs an API key and is billed by Anthropic.</small>
+        <label data-summary="ollama">Ollama model
+          <input name="ollamaModel" type="text" spellcheck="false" autocomplete="off" placeholder="llama3.1:8b">
+        </label>
+        <label data-summary="claude">Claude API key
+          <input name="claudeKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" aria-describedby="claude-key-status">
+        </label>
+        <p id="claude-key-status" class="hint" data-summary="claude" role="status"></p>
         <small>Only the microphone, transcribed on this computer. Tell everyone before you record.</small>
       </fieldset>
       <div class="save">

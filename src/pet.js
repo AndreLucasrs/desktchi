@@ -6,7 +6,8 @@ const TICK_MS = 15_000;
 const CALENDAR_REFRESH_MS = 5 * 60_000;
 const NUMBERS = { maxHours: 5, breakMinutes: 10, hatchMinutes: 2, remindMinutes: 5 };
 const MODELS = ['base', 'small', 'medium'];
-const DEFAULTS = { ...NUMBERS, notes: false, notesModel: 'small', keepAudio: false };
+const SUMMARIES = ['off', 'ollama', 'claude'];
+const DEFAULTS = { ...NUMBERS, notes: false, notesModel: 'small', keepAudio: false, summary: 'off', ollamaModel: 'llama3.1:8b' };
 const freshState = () => ({ createdAt: Date.now(), hatched: false, activeSeconds: 0, snoozeUntil: 0 });
 
 const pet = document.getElementById('pet');
@@ -131,6 +132,20 @@ async function stopNotes() {
     return;
   }
   bubble.hidden = true;
+  if (settings.summary !== 'off') {
+    say('Note saved. Writing the summary and the diagram…', 0);
+    try {
+      await T.core.invoke('summarize_last_note', { provider: settings.summary, ollamaModel: settings.ollamaModel });
+    } catch (err) {
+      bubble.hidden = true;
+      ask(`Note saved, without a summary: ${err}`, [
+        ['Open', () => T.core.invoke('open_last_note').catch((e) => say(String(e), 8000))],
+        ['OK', () => {}],
+      ], 30_000);
+      return;
+    }
+    bubble.hidden = true;
+  }
   ask('Note saved. Open it?', [
     ['Open', () => T.core.invoke('open_last_note').catch((err) => say(String(err), 8000))],
     ['Not now', () => {}],
@@ -343,6 +358,8 @@ function setupEvents() {
     next.notes = payload.notes === true;
     next.notesModel = MODELS.includes(payload.notesModel) ? payload.notesModel : DEFAULTS.notesModel;
     next.keepAudio = payload.keepAudio === true;
+    next.summary = SUMMARIES.includes(payload.summary) ? payload.summary : DEFAULTS.summary;
+    next.ollamaModel = /^[\w.:/-]{1,100}$/.test(payload.ollamaModel ?? '') ? payload.ollamaModel : DEFAULTS.ollamaModel;
     settings = next;
     save();
     await refreshCalendar();

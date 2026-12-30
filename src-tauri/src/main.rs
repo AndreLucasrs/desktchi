@@ -2,6 +2,7 @@
 
 mod notes;
 mod recording;
+mod summary;
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -176,6 +177,9 @@ fn main() {
             recording::get_notes_dir,
             recording::choose_notes_dir,
             recording::reset_notes_dir,
+            recording::set_claude_key,
+            recording::has_claude_key,
+            recording::summarize_last_note,
         ])
         .run(tauri::generate_context!())
         .expect("error while running the app");

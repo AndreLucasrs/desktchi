@@ -29,7 +29,8 @@ use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_dialog::DialogExt;
 use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
 
-use crate::notes::{self, Meeting, Segment};
+use crate::notes::{self, Meeting, Segment, Summarized};
+use crate::summary;
 
 const RATE: usize = 16_000;
 const PIECE: usize = 30 * RATE;
@@ -225,7 +226,7 @@ fn check_download(got_size: u64, got_sha256: &str, size: u64, sha256: &str) -> R
 
 // ---- Recording ----
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 pub struct MeetingInfo {
     title: String,
     /// Local date and time, from the webview, which knows the person's time zone.
@@ -249,7 +250,28 @@ struct Active {
 #[derive(Default)]
 pub struct Recorder {
     active: Mutex<Option<Active>>,
-    last_note: Mutex<Option<PathBuf>>,
+    last: Mutex<Option<LastNote>>,
+}
+
+/// What the summary needs from the last note, kept until the next recording.
+#[derive(Clone)]
+struct LastNote {
+    path: PathBuf,
+    /// The text Desktchi wrote, to tell whether the person edited the file since.
+    written: String,
+    meeting: MeetingInfo,
+    lines: Vec<(u32, String)>,
+}
+
+impl LastNote {
+    fn meeting(&self) -> Meeting<'_> {
+        let m = &self.meeting;
+        Meeting { title: &m.title, date: &m.date, start: &m.start, attendees: &m.attendees, warned_attendees: true }
+    }
+
+    fn segments(&self) -> Vec<Segment<'_>> {
+        self.lines.iter().map(|(at, text)| Segment { at: *at, text }).collect()
+    }
 }
 
 #[derive(Serialize)]
@@ -352,16 +374,13 @@ pub async fn stop_recording(app: AppHandle, rec: tauri::State<'_, Arc<Recorder>>
             (from, format!("[{} a {} não transcrito: a transcrição ficou para trás]", clock(from), clock(to)))
         }));
         lines.sort_by_key(|l| l.0);
-        let segments: Vec<_> = lines.iter().map(|(at, text)| Segment { at: *at, text }).collect();
-        let note = notes::render(
-            &Meeting { title: &m.title, date: &m.date, start: &m.start, attendees: &m.attendees, warned_attendees: true },
-            &segments,
-        );
-        std::fs::write(&path, note).map_err(|e| e.to_string())?;
+        let mut last = LastNote { path: path.clone(), written: String::new(), meeting: m.clone(), lines };
+        last.written = notes::render(&last.meeting(), &last.segments(), None);
+        std::fs::write(&path, &last.written).map_err(|e| e.to_string())?;
         if let Some(wav) = &active.wav {
             std::fs::rename(wav, path.with_extension("wav")).map_err(|e| e.to_string())?;
         }
-        *rec.last_note.lock().unwrap() = Some(path.clone());
+        *rec.last.lock().unwrap() = Some(last);
 
         if !chunked.heard {
             return Err(DENIED.into());
@@ -387,8 +406,90 @@ fn clock(seconds: u32) -> String {
 /// Opens the last saved note in the system's default app. Takes no path from the webview.
 #[tauri::command]
 pub fn open_last_note(rec: tauri::State<Arc<Recorder>>) -> Result<(), String> {
-    let path = rec.last_note.lock().unwrap().clone().ok_or("No note saved yet.")?;
+    let path = rec.last.lock().unwrap().as_ref().map(|l| l.path.clone()).ok_or("No note saved yet.")?;
     open_path(&path)
+}
+
+// ---- Summary (RFC 001, phase 2) ----
+
+// The Claude API key is a secret, like the calendar link: only in the system credential store,
+// never in the webview, logs or messages.
+fn claude_key_entry() -> Result<keyring::Entry, String> {
+    keyring::Entry::new("io.github.caramelotech.desktchi", "claude-api-key").map_err(|e| e.to_string())
+}
+
+/// Saves the Claude API key. An empty key removes it.
+#[tauri::command]
+pub fn set_claude_key(key: String) -> Result<(), String> {
+    let entry = claude_key_entry()?;
+    let key = key.trim();
+    if key.is_empty() {
+        return match entry.delete_credential() {
+            Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
+            Err(e) => Err(e.to_string()),
+        };
+    }
+    if !key.starts_with("sk-ant-") || key.chars().any(char::is_whitespace) {
+        return Err("That does not look like a Claude API key (it starts with sk-ant-).".into());
+    }
+    entry.set_password(key).map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+pub fn has_claude_key() -> bool {
+    claude_key_entry().is_ok_and(|e| e.get_password().is_ok())
+}
+
+/// Summarizes the last note with the chosen model and rewrites it with summary, decisions,
+/// tasks and diagram, plus an `.excalidraw` copy of the diagram next to it.
+#[tauri::command]
+pub async fn summarize_last_note(
+    provider: String,
+    ollama_model: String,
+    rec: tauri::State<'_, Arc<Recorder>>,
+) -> Result<(), String> {
+    let last = rec.last.lock().unwrap().clone().ok_or("No note to summarize.")?;
+    if last.lines.is_empty() {
+        return Err("Nothing was transcribed, so there is nothing to summarize.".into());
+    }
+    let rec = Arc::clone(&rec);
+    tauri::async_runtime::spawn_blocking(move || {
+        let m = &last.meeting;
+        let prompt = summary::prompt(&m.title, &m.date, &m.attendees, &last.lines);
+        let (sum, by) = match provider.as_str() {
+            "ollama" => (summary::ollama(&ollama_model, &prompt)?, format!("ollama/{ollama_model}")),
+            "claude" => {
+                let key = claude_key_entry()?.get_password().map_err(|_| "Paste a Claude API key in the settings first.".to_string())?;
+                (summary::claude(&key, &prompt)?, "claude/claude-opus-5-5".to_string())
+            }
+            _ => return Err("Choose a summary model in the settings.".into()),
+        };
+        // The person may have edited the note meanwhile: never overwrite their changes.
+        let current = std::fs::read_to_string(&last.path).unwrap_or_default();
+        let target = if current == last.written { last.path.clone() } else { last.path.with_file_name(format!("{}-resumo.md", stem(&last.path))) };
+        let drawing = summary::excalidraw(&sum.diagrama).map(|file| (format!("{}.excalidraw", stem(&target)), file));
+        if let Some((name, file)) = &drawing {
+            std::fs::write(target.with_file_name(name), file).map_err(|e| e.to_string())?;
+        }
+        let text = notes::render(
+            &last.meeting(),
+            &last.segments(),
+            Some(&Summarized { summary: &sum, by: &by, drawing: drawing.as_ref().map(|d| d.0.as_str()) }),
+        );
+        std::fs::write(&target, &text).map_err(|e| e.to_string())?;
+        if target == last.path {
+            if let Some(l) = rec.last.lock().unwrap().as_mut() {
+                l.written = text;
+            }
+        }
+        Ok(())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+fn stem(path: &Path) -> String {
+    path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()
 }
 
 #[cfg(target_os = "macos")]

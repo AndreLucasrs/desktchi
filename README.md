@@ -60,12 +60,23 @@ Desktchi can take notes of a meeting from your microphone. It is off until you t
 
 Tell everyone in the meeting before you record.
 
+### Summary and diagram
+
+In **Summary, decisions, tasks and diagram**, choose who writes them after the meeting:
+
+- **Off** (default): the note has only the transcript.
+- **Ollama, on this computer**: needs the [Ollama](https://ollama.com) app and a model (`ollama pull llama3.1:8b`). Nothing leaves your computer.
+- **Claude API**: paste an API key, saved in your system keychain. The transcript is sent to Anthropic, which bills your account.
+
+The note then starts with the summary, decisions, tasks as checkboxes with `[[owner]]`, and a Mermaid diagram. An editable `.excalidraw` copy of the diagram goes next to the note; it opens in excalidraw.com and in the Excalidraw plugin for Obsidian. If you edit the note before the summary arrives, the summary goes to a separate `-resumo.md` file.
+
 ## Privacy
 
 - Desktchi asks the system how long ago you last used the keyboard or mouse. It does not read what you type.
 - The calendar link is stored encrypted in the system credential store (macOS Keychain or Windows Credential Manager) and is only used to download your calendar.
 - Meeting notes are transcribed on your computer. Audio is not saved unless you choose to keep it. Only the model download uses the internet, from Hugging Face, and the file is checked against its known SHA-256.
 - Notes keep attendee names from the calendar, never their e-mail addresses.
+- The meeting summary is off by default. With Ollama it stays on your computer; with the Claude API the transcript goes to Anthropic. The API key is stored in the system credential store.
 
 ## Known limits
 

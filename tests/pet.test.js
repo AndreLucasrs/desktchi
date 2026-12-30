@@ -185,3 +185,24 @@ test('warns when the microphone gives only silence', async (t) => {
   await pet.send('recording-silent');
   assert.match(pet.lines()[0], /only silence/);
 });
+
+test('with a summary model, the note is summarized before offering to open it', async (t) => {
+  const pet = await openPet(t, { notes: true, summary: 'ollama', ollamaModel: 'llama3.1:8b' });
+  await pet.meetings(['Alpha', START + 5 * MIN + 15_000]);
+  await pet.wait(15_000);
+  await pet.choose('Yes');
+  pet.click();
+  await flush();
+  assert.deepEqual(pet.invoked('summarize_last_note'), [{ provider: 'ollama', ollamaModel: 'llama3.1:8b' }]);
+  assert.deepEqual(pet.choices(), ['Open', 'Not now']);
+});
+
+test('without a summary model, nothing is sent anywhere', async (t) => {
+  const pet = await openPet(t, { notes: true });
+  await pet.meetings(['Alpha', START + 5 * MIN + 15_000]);
+  await pet.wait(15_000);
+  await pet.choose('Yes');
+  pet.click();
+  await flush();
+  assert.deepEqual(pet.invoked('summarize_last_note'), []);
+});

@@ -24,6 +24,9 @@ T.event.listen('settings-current', ({ payload }) => {
     form.elements.notes.checked = payload.settings.notes;
     form.elements.notesModel.value = payload.settings.notesModel;
     form.elements.keepAudio.checked = payload.settings.keepAudio;
+    form.elements.summary.value = payload.settings.summary;
+    form.elements.ollamaModel.value = payload.settings.ollamaModel;
+    showSummary();
     showModel();
   }
   document.getElementById('s-active').textContent = payload.status.active;
@@ -40,7 +43,21 @@ const saveSettings = () => T.event.emit('settings-save', {
   notes: form.elements.notes.checked,
   notesModel: form.elements.notesModel.value,
   keepAudio: form.elements.keepAudio.checked,
+  summary: form.elements.summary.value,
+  ollamaModel: form.elements.ollamaModel.value.trim(),
 });
+
+// ---- Summary model ----
+const claudeKeyStatus = document.getElementById('claude-key-status');
+async function showSummary() {
+  const choice = form.elements.summary.value;
+  document.querySelectorAll('[data-summary]').forEach((el) => { el.hidden = el.dataset.summary !== choice; });
+  if (choice === 'claude') {
+    const saved = await T.core.invoke('has_claude_key').catch(() => false);
+    claudeKeyStatus.textContent = saved ? 'Key saved in your system keychain.' : 'No key saved yet.';
+  }
+}
+form.elements.summary.addEventListener('change', showSummary);
 
 // ---- Transcription model: downloaded only when notes are turned on ----
 const modelStatus = document.getElementById('model-status');
@@ -93,6 +110,18 @@ function flash(text) {
 
 form.addEventListener('submit', async (e) => {
   e.preventDefault();
+  const claudeKey = form.elements.claudeKey.value.trim();
+  if (claudeKey) {
+    try {
+      await T.core.invoke('set_claude_key', { key: claudeKey });
+    } catch (err) {
+      claudeKeyStatus.textContent = String(err);
+      form.elements.claudeKey.focus();
+      return;
+    }
+    form.elements.claudeKey.value = '';
+    showSummary();
+  }
   const url = icsInput.value.trim();
   if (url) {
     try {
@@ -139,6 +168,7 @@ win.onCloseRequested((e) => {
   // Drop unsaved edits, so the form shows the real settings next time.
   editing = false;
   icsInput.value = '';
+  form.elements.claudeKey.value = '';
   showIcsError('');
   win.hide();
 });

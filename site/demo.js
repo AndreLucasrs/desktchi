@@ -83,6 +83,9 @@ const commands = {
   get_notes_dir: () => 'Documents/Desktchi/reunioes',
   choose_notes_dir: () => { throw 'the demo does not take notes, use the app'; },
   reset_notes_dir: () => 'Documents/Desktchi/reunioes',
+  set_claude_key: () => { throw 'the demo does not take API keys, use the app'; },
+  has_claude_key: () => false,
+  summarize_last_note: () => { throw 'the demo has no notes'; },
   quit: () => {
     petFrame.hidden = settingsBox.hidden = true;
     petFrame.srcdoc = settingsFrame.srcdoc = '';
