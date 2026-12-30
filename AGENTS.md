@@ -32,7 +32,7 @@ There is no bundler and no framework: the files in `src/` are served as they are
 | File | Role |
 | --- | --- |
 | `src/pet.js` | Pet window (`main`): state, 15 s tick, walking, speech bubble, pointer, tested in `tests/pet.test.js` with a fake window and clock |
-| `src/settings.js` | Settings window (`settings`): form and test buttons |
+| `src/settings.js` | Settings window (`settings`): the pet's drawing (copied from `index.html`), Record now, and sections that show their values and save on every change; the calendar link and the Claude key only with their own buttons |
 | `src/ics.js` | `.ics` parser and recurrence, with no DOM or Tauri, tested in `tests/ics.test.js` |
 | `src/i18n.js` | All app text in English and Portuguese, with a variant per pet (`key@caramelo`); `t(lang, key, vars, pet)` |
 | `src/proactive.js` | Help during the day: open tasks before a meeting, summary of the day, with no DOM or Tauri, tested in `tests/proactive.test.js` |

@@ -24,6 +24,8 @@ The installers are not signed yet, so the system shows a warning the first time.
 - **Click** the pet or its speech bubble while it asks for a break to snooze the reminder for 15 minutes.
 - **Right-click** the pet to open the settings. The **tray icon** (menu bar on macOS) also opens them and has Quit.
 
+The top of the settings shows your pet, the active time, the next meeting and **Record now**. Below, each section shows its current values while closed; open it to change them. Changes are saved right away, except the calendar link and the Claude API key, which have their own **Save** buttons.
+
 In the settings you can change:
 
 | Setting | Starts at |
@@ -43,7 +45,7 @@ Desktchi reads any calendar that gives you a private `.ics` link. In Google Cale
 
 1. Open **Settings** and choose your calendar in the side list.
 2. Copy the **Secret address in iCal format**.
-3. Paste it in **Calendar link (.ics)** in the Desktchi settings and save.
+3. Paste it in **Calendar → Calendar link (.ics)** in the Desktchi settings and click **Save link**.
 
 The pet then warns you before each meeting and when it starts. It checks the calendar every 5 minutes.
 
@@ -74,12 +76,12 @@ Set your working hours there too (8 am to 6 pm by default). Summaries and remind
 
 Desktchi can take notes of a meeting from your microphone. It is off until you turn it on in **Settings → Meeting notes**.
 
-1. Turn on **Offer to take notes before meetings**, choose a transcription model and save. The model downloads once (142 MB to 1.5 GB). **Small** is the default.
+1. Turn on **Offer to take notes before meetings** and choose a transcription model. The model downloads once (142 MB to 1.5 GB). **Small** is the default.
 2. When a meeting alert comes, the pet asks whether to take notes. For a repeating meeting you can answer **Always for this one**; it then records that meeting without asking, until you turn notes off.
 3. While it records, the pet shows a red dot. Click the pet to stop.
-
-To record without a meeting, use **Record now** in **Settings → Meeting notes**; the same button turns into **Stop recording**. The note is called "Quick note".
 4. The note goes to `Documents/Desktchi/reunioes/` (or the folder you choose in the settings), as Markdown with the date, start time, attendees and the transcript with times. Attendees are `[[links]]` and the note links to the day's note, so in [Obsidian](https://obsidian.md) meetings show up next to people in the graph; choose a folder inside your vault to use it.
+
+To record without a meeting, use **Record now** at the top of the settings; while it records, the button turns into **Stop and save** and shows the time. The note is called "Quick note".
 
 Tell everyone in the meeting before you record.
 
