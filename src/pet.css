@@ -146,6 +146,8 @@ body {
 .c-fone { fill: #1B7F94; }
 .c-arco { fill: none; stroke: #1B7F94; stroke-width: 4.5; stroke-linecap: round; }
 .c-arco-borda { fill: none; stroke: #2B1A10; stroke-width: 7.5; stroke-linecap: round; }
+.c-fino.c-arco { stroke-width: 2.6; }
+.c-fino.c-arco-borda { stroke-width: 5.4; }
 .c-boca { fill: none; stroke: #2B1A10; stroke-width: 2.2; stroke-linecap: round; }
 .c-lingua { fill: #e8746a; }
 .c-cama { fill: #7A4320; }
@@ -163,15 +165,35 @@ body {
 .egg .c-respiro { animation: breathe 2.6s ease-in-out infinite; transform-origin: 52px 80px; }
 .hatching .dog-sleep-art { animation: shake 0.3s linear infinite; transform-origin: 50% 92%; }
 .hatching .c-z { display: none; }
-.idle .c-corpo { animation: breathe 3.2s ease-in-out infinite; transform-origin: 50% 94%; }
-.idle .c-olhos { animation: blink 5s infinite; transform-origin: 50% 35%; }
-.c-rabo { animation: wag 1.6s ease-in-out infinite; transform-origin: 68px 80px; }
-.walking .c-corpo { animation: bob 0.5s ease-in-out infinite; }
-.walking .c-rabo { animation-duration: 0.35s; }
-.walking .c-pata-e { animation: step 0.5s ease-in-out infinite; }
-.walking .c-pata-d { animation: step 0.5s ease-in-out infinite 0.25s; }
+
+/* Caramelo, idle: breathes, blinks, tilts the head, twitches an ear, pants. Pivots are the joints. */
+.c-corpo, .c-cabeca, .c-perna, .c-rabo, .c-orelha-perto, .c-olhos, .c-focinho, .c-lingua { animation-timing-function: cubic-bezier(0.645, 0.045, 0.355, 1); }
+.idle .c-corpo { animation: breathe-side 3.2s infinite; transform-origin: 50px 92px; }
+.idle .c-cabeca { animation: tilt 7s infinite; transform-origin: 66px 56px; }
+.idle .c-olhos { animation: blink 5s infinite; transform-origin: 80.6px 30px; }
+.idle .c-orelha-perto { animation: twitch 4.3s infinite; transform-origin: 76px 24px; }
+.idle .c-focinho { animation: sniff 6s infinite; }
+.idle .c-lingua, .walking .c-lingua { animation: pant 0.5s ease-in-out infinite; transform-origin: 86.5px 42.4px; }
+.c-rabo { animation: wag 1.2s ease-in-out infinite; transform-origin: 30px 55px; }
+
+/* Caramelo, walking: legs in diagonal pairs half a step apart, body and head bob twice a step. */
+.walking .c-corpo { animation: trot 0.3s ease-in-out infinite; }
+.walking .c-cabeca { animation: nod 0.3s ease-in-out infinite; transform-origin: 66px 56px; }
+.walking .c-rabo { animation-duration: 0.3s; }
+.walking .c-perna { animation: stride 0.6s ease-in-out infinite; }
+.walking :is(.c-perna-tl, .c-perna-fp) { animation-delay: -0.3s; }
+.c-perna-tl, .c-perna-tp { transform-origin: 34px 62px; }
+.c-perna-fl, .c-perna-fp { transform-origin: 67px 62px; }
 .recording .c-fone { animation: glow 1.4s ease-in-out infinite; }
 
-@keyframes wag { 0%, 100% { transform: rotate(-6deg); } 50% { transform: rotate(10deg); } }
+@keyframes breathe-side { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(1.015); } }
+@keyframes tilt { 0%, 38%, 62%, 100% { transform: rotate(0); } 44%, 56% { transform: rotate(-8deg); } }
+@keyframes twitch { 0%, 88%, 100% { transform: rotate(0); } 91% { transform: rotate(-14deg); } 94% { transform: rotate(4deg); } }
+@keyframes sniff { 0%, 70%, 100% { transform: translate(0, 0); } 73%, 79%, 85% { transform: translate(0.6px, -0.6px); } 76%, 82% { transform: translate(0, 0); } }
+@keyframes pant { 0%, 100% { transform: scaleY(1); } 50% { transform: scaleY(0.75); } }
+@keyframes trot { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.6px); } }
+@keyframes nod { 0%, 100% { transform: rotate(0); } 50% { transform: rotate(2.5deg); } }
+@keyframes stride { 0%, 100% { transform: rotate(18deg); } 50% { transform: rotate(-18deg); } }
+@keyframes wag { 0%, 100% { transform: rotate(-14deg); } 50% { transform: rotate(12deg); } }
 @keyframes zzz { 0% { opacity: 0; transform: translate(0, 0); } 20% { opacity: 1; } 100% { opacity: 0; transform: translate(10px, -22px); } }
 @keyframes glow { 50% { fill: #39c3d9; } }
