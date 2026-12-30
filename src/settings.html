@@ -48,7 +48,15 @@
         </label>
         <p id="model-status" class="hint" role="status"></p>
         <label class="check"><input name="keepAudio" type="checkbox"> Keep the audio next to the note</label>
-        <small>Only the microphone, transcribed on this computer. Notes go to Documents/Desktchi/reunioes. Tell everyone before you record.</small>
+        <div class="folder">
+          <span>Notes folder</span>
+          <span id="notes-dir" class="path">–</span>
+          <div class="buttons">
+            <button type="button" id="choose-notes-dir">Choose…</button>
+            <button type="button" id="reset-notes-dir">Use the default</button>
+          </div>
+        </div>
+        <small>Only the microphone, transcribed on this computer. Tell everyone before you record.</small>
       </fieldset>
       <div class="save">
         <button type="submit" class="primary">Save</button>

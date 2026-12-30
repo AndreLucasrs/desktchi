@@ -388,6 +388,10 @@ async function start() {
   // The settings window is never closed, but the pet's page can reload: ask Rust.
   showRecording(Boolean((await T.core.invoke('recording_status'))?.recording));
   T.event.listen('recording-changed', ({ payload }) => showRecording(payload === true));
+  T.event.listen('recording-silent', () => {
+    alertUntil = 0;
+    say("I hear only silence. Is the microphone allowed for Desktchi in the system's privacy settings?", 20_000);
+  });
   await migrateCalendarLink();
   await refreshCalendar();
   tick();

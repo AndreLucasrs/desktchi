@@ -157,6 +157,8 @@ fn main() {
         // Must be the first plugin. Two pets would overwrite each other's state:
         // opening the app again shows the settings of the one already running.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_settings(app)))
+        // Only used from Rust, for the notes folder picker: no webview permission needed.
+        .plugin(tauri_plugin_dialog::init())
         .setup(|app| Ok(setup_tray(app)?))
         .manage(Arc::new(recording::Recorder::default()))
         .manage(Arc::new(recording::Download::default()))
@@ -171,6 +173,9 @@ fn main() {
             recording::stop_recording,
             recording::recording_status,
             recording::open_last_note,
+            recording::get_notes_dir,
+            recording::choose_notes_dir,
+            recording::reset_notes_dir,
         ])
         .run(tauri::generate_context!())
         .expect("error while running the app");

@@ -179,3 +179,9 @@ test('"no" does not record', async (t) => {
   assert.deepEqual(pet.invoked('start_recording'), []);
   assert.ok(!pet.recording());
 });
+
+test('warns when the microphone gives only silence', async (t) => {
+  const pet = await openPet(t, { notes: true });
+  await pet.send('recording-silent');
+  assert.match(pet.lines()[0], /only silence/);
+});

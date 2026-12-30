@@ -80,6 +80,9 @@ const commands = {
   start_recording: () => { throw 'the demo does not take notes, use the app'; },
   stop_recording: () => { throw 'the demo is not taking notes'; },
   open_last_note: () => { throw 'the demo has no notes'; },
+  get_notes_dir: () => 'Documents/Desktchi/reunioes',
+  choose_notes_dir: () => { throw 'the demo does not take notes, use the app'; },
+  reset_notes_dir: () => 'Documents/Desktchi/reunioes',
   quit: () => {
     petFrame.hidden = settingsBox.hidden = true;
     petFrame.srcdoc = settingsFrame.srcdoc = '';

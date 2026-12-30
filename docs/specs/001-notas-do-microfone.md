@@ -35,7 +35,7 @@ A RFC ainda está em revisão. Esta spec separa o que não depende das perguntas
 
 ### Não-objetivos
 
-- Escolher a pasta das notas e o vault do Obsidian (fase 2).
+- Formato do vault do Obsidian (fase 2). A pasta já pode ser apontada para dentro do vault.
 - Áudio do sistema, prints, resumo (fase 2).
 - Memória (fase 3).
 
@@ -134,16 +134,19 @@ sequenceDiagram
 
 - **Modelos oferecidos:** `base`, `small` (padrão) e `medium`, pelo [spike de transcrição](../spikes/001-transcricao-local.md). Baixados do Hugging Face só quando a pessoa liga as notas e salva, para `<app data>/models/`. O arquivo só ganha o nome final quando chega inteiro.
 - **Transcrição:** 2 threads, português, sem contexto entre pedaços, `suppress_nst` contra "[MÚSICA DE FUNDO]". Pedaço quase em silêncio é pulado, porque o Whisper inventa texto no silêncio.
-- **Áudio:** fica na memória. Só vira `.wav` ao lado da nota se a pessoa marcou "guardar o áudio".
+- **Áudio:** não vai para o disco. Só vira `.wav` ao lado da nota se a pessoa marcou "guardar o áudio".
 - **Indicador:** bolinha vermelha no pet; na bandeja, a dica muda e, no macOS, aparece "● REC". Clicar no pet para e oferece abrir a nota.
 - **macOS:** `src-tauri/Info.plist` explica o uso do microfone; o sistema pergunta na primeira gravação.
 - **Demo:** `site/demo.js` responde que a demo não grava.
 - **Teste com modelo de verdade:** `recording::tests::transcribes_a_wav_with_a_real_model`, ignorado por padrão (veja o comentário no teste).
 
-## 8. Débitos desta entrega
+## 8. Proteções
 
-- Sem prioridade baixa de thread: o limite de 2 threads é o que protege a call.
-- Sem fila com limite: se a transcrição atrasar, o áudio acumula na memória até o fim.
-- O download do modelo confere o tamanho, não o hash.
-- A pasta das notas é fixa; escolher a pasta (e o vault do Obsidian) fica para a fase 2.
-- Microfone negado no macOS grava silêncio: a nota sai vazia, sem aviso específico.
+| Risco | Como fica |
+| --- | --- |
+| A transcrição pesar na call | 2 threads e prioridade baixa: QoS `utility` no macOS, `THREAD_PRIORITY_BELOW_NORMAL` no Windows |
+| A transcrição ficar para trás e o áudio encher a memória | Fila de 40 pedaços (20 min, ~77 MB). Cheia, o pedaço novo é descartado e a nota diz "[00:12:00 a 00:14:30 não transcrito: a transcrição ficou para trás]" |
+| Modelo corrompido ou trocado no caminho | Tamanho e SHA-256 conferidos com os valores do Hugging Face fixados no código; se não bater, o arquivo é apagado |
+| Pasta das notas fixa | A pessoa escolhe a pasta numa janela do sistema aberta pelo Rust; o caminho fica na pasta de configuração do app, e o webview nunca manda caminho para o Rust |
+| Microfone negado (o sistema entrega só zeros) | Depois de 5 s só de zeros, o pet avisa onde liberar o microfone; ao parar, a nota é salva e a mensagem repete o aviso |
+| Áudio guardado ocupar memória | Com "guardar o áudio", o `.wav` é escrito aos poucos e renomeado junto da nota no fim |

@@ -66,6 +66,13 @@ async function showModel() {
 }
 form.elements.notesModel.addEventListener('change', showModel);
 
+// ---- Notes folder: picked in a system dialog opened by Rust ----
+const notesDir = document.getElementById('notes-dir');
+const showNotesDir = (p) => p.then((dir) => { notesDir.textContent = dir; }).catch((err) => { notesDir.textContent = String(err); });
+document.getElementById('choose-notes-dir').addEventListener('click', () => showNotesDir(T.core.invoke('choose_notes_dir')));
+document.getElementById('reset-notes-dir').addEventListener('click', () => showNotesDir(T.core.invoke('reset_notes_dir')));
+showNotesDir(T.core.invoke('get_notes_dir'));
+
 async function downloadModel() {
   const size = form.elements.notesModel.value;
   const download = T.core.invoke('download_model', { size });
