@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import rrule from 'rrule';
 
 globalThis.rrule = rrule;
-const { dailyBrief, freeTime, meetingContext, turnOffHelp } = await import('../src/proactive.js');
+const { dailyBrief, endOfDay, forgottenTasks, freeTime, meetingContext, meetingGap, turnOffHelp, workHours } = await import('../src/proactive.js');
 
 const MIN = 60_000;
 const at = (h, m = 0, day = 30) => new Date(2026, 11, day, h, m);
@@ -44,10 +44,10 @@ test('free time skips meetings and needs at least an hour', () => {
   assert.equal(freeTime([meeting(16, 90)], at(16).getTime()), null);
 });
 
-test('the morning summary comes once a day, from 7 am, only at the "on" level', () => {
+test('the summary of the day comes once a day, from the start of work, only at the "on" level', () => {
   const events = [meeting(10, 60), meeting(14, 30)];
   const state = {};
-  assert.equal(dailyBrief(events, notes, on, state, at(6, 30).getTime()), null);
+  assert.equal(dailyBrief(events, notes, on, state, at(7, 30).getTime()), null);
   assert.deepEqual(dailyBrief(events, notes, on, state, at(9).getTime()), [
     'Today: 2 more meetings.',
     'Free from 09:00 to 10:00.',
@@ -60,4 +60,53 @@ test('the morning summary comes once a day, from 7 am, only at the "on" level', 
 
 test('without a name, the summary leaves tasks out', () => {
   assert.equal(dailyBrief([], notes, { help: 'on' }, {}, at(9).getTime()).length, 2);
+});
+
+test('working hours come from the settings, with a fallback for nonsense', () => {
+  assert.deepEqual(workHours({}), [8, 18]);
+  assert.deepEqual(workHours({ workStart: 10, workEnd: 19 }), [10, 19]);
+  assert.deepEqual(workHours({ workStart: 19, workEnd: 10 }), [8, 18]);
+  assert.equal(dailyBrief([], notes, { ...on, workStart: 10, workEnd: 19 }, {}, at(9, 30).getTime()), null);
+  assert.ok(dailyBrief([], notes, { ...on, workStart: 10, workEnd: 19 }, {}, at(10).getTime()));
+});
+
+test('a task with your name open for a week is brought up once a day', () => {
+  const state = {};
+  const old = [
+    { title: 'Planejamento', date: '2026-12-15', open: [{ text: 'velho', owner: 'Ana' }] },
+    { title: 'Retro', date: '2026-12-01', open: [{ text: 'mais velho', owner: 'ana' }] },
+    { title: 'Daily', date: '2026-12-28', open: [{ text: 'novo', owner: 'Ana' }] },
+  ];
+  assert.deepEqual(forgottenTasks(old, on, state, at(10).getTime()), [
+    'Open for 29 days: mais velho (Retro, Dec 1).',
+    'And 1 more old task with your name.',
+  ]);
+  assert.equal(forgottenTasks(old, on, state, at(15).getTime()), null);
+  assert.equal(forgottenTasks(old, { help: 'on' }, {}, at(10).getTime()), null, 'needs your name');
+  assert.equal(forgottenTasks([old[2]], on, {}, at(10).getTime()), null, 'nothing a week old');
+});
+
+test('the end of the day comes in the last hour, once, when something happened', () => {
+  const today = [{ title: 'Planejamento', date: '2026-12-30', decisions: 2, tasks: 3, open: [{ text: 'x', owner: 'Ana' }] }];
+  const events = [meeting(10, 60), meeting(14, 30)];
+  const state = {};
+  assert.equal(endOfDay(events, today, on, state, at(16, 30).getTime()), null);
+  assert.deepEqual(endOfDay(events, today, on, state, at(17, 15).getTime()), [
+    'Today: 2 meetings, 1 note.',
+    "2 decisions and 3 tasks in today's notes.",
+    '1 of them with your name, still open.',
+  ]);
+  assert.equal(endOfDay(events, today, on, state, at(17, 30).getTime()), null);
+  assert.equal(endOfDay([], [], on, {}, at(17, 15).getTime()), null, 'a quiet day says nothing');
+});
+
+test('a short gap between meetings gets a break, once', () => {
+  const events = [{ ...meeting(10, 50), summary: 'A' }, { ...meeting(11, 30), summary: 'Retro' }];
+  const session = {};
+  assert.equal(meetingGap(events, on, {}, session, at(10, 49).getTime()), null);
+  assert.equal(meetingGap(events, on, {}, session, at(10, 50).getTime()), '10 mins until Retro. Stretch, get some water?');
+  assert.equal(meetingGap(events, on, {}, session, at(10, 51).getTime()), null);
+  const backToBack = [meeting(10, 60), meeting(11, 30)];
+  assert.equal(meetingGap(backToBack, on, {}, {}, at(11).getTime()), null, 'no gap: the meeting alert is enough');
+  assert.equal(meetingGap(events, light, {}, {}, at(10, 50).getTime()), null);
 });

@@ -1,5 +1,5 @@
 import { parseIcs, upcoming } from './ics.js';
-import { HELP_LEVELS, dailyBrief, meetingContext, turnOffHelp } from './proactive.js';
+import { HELP_LEVELS, WORK_DEFAULTS, dailyBrief, endOfDay, forgottenTasks, meetingContext, meetingGap, turnOffHelp } from './proactive.js';
 import { answerNotes, checkBreak, freshSession, meetingAlerts, notesAnswers, notesOffer, snooze } from './reminders.js';
 
 const T = window.__TAURI__;
@@ -8,7 +8,7 @@ const CALENDAR_REFRESH_MS = 5 * 60_000;
 const NUMBERS = { maxHours: 5, breakMinutes: 10, hatchMinutes: 2, remindMinutes: 5 };
 const MODELS = ['base', 'small', 'medium'];
 const SUMMARIES = ['off', 'ollama', 'claude'];
-const DEFAULTS = { ...NUMBERS, notes: false, notesModel: 'small', keepAudio: false, summary: 'off', ollamaModel: 'llama3.1:8b', help: 'light', myName: '' };
+const DEFAULTS = { ...NUMBERS, notes: false, notesModel: 'small', keepAudio: false, summary: 'off', ollamaModel: 'llama3.1:8b', help: 'light', myName: '', ...WORK_DEFAULTS };
 const freshState = () => ({ createdAt: Date.now(), hatched: false, activeSeconds: 0, snoozeUntil: 0 });
 
 const pet = document.getElementById('pet');
@@ -251,15 +251,29 @@ async function recentNotes() {
   return notes;
 }
 
-async function maybeBrief(idle) {
-  if (settings.help !== 'on' || recording || walking || idle > 60 || !state.hatched || calendarError || Date.now() < alertUntil) return;
-  const lines = dailyBrief(events, await recentNotes(), settings, state, Date.now());
-  if (!lines) return;
+const HELP_EVERY_MS = 60 * 60_000; // summaries and reminders: at most one per hour
+
+function showHelp(kind, lines) {
   save();
   ask(lines, [
     ['OK', () => {}],
-    ["Don't show this again", () => { turnOffHelp('brief', state); save(); }],
+    ["Don't show this again", () => { turnOffHelp(kind, state); save(); }],
   ], 60_000);
+}
+
+async function maybeHelp(idle) {
+  if (settings.help !== 'on' || recording || walking || idle > 60 || !state.hatched || Date.now() < alertUntil) return;
+  const now = Date.now();
+  // Between two meetings the moment is short, so it doesn't wait for the hourly limit.
+  const gap = calendarError ? null : meetingGap(events, settings, state, session, now);
+  if (gap) return showHelp('gap', [gap]);
+  if (now - (state.lastHelpAt ?? 0) < HELP_EVERY_MS) return;
+  const notes = await recentNotes();
+  const help = (!calendarError && [['brief', dailyBrief(events, notes, settings, state, now)], ['endofday', endOfDay(events, notes, settings, state, now)]].find(([, l]) => l))
+    || [['forgotten', forgottenTasks(notes, settings, state, now)]].find(([, l]) => l);
+  if (!help) return;
+  state.lastHelpAt = now;
+  showHelp(...help);
 }
 
 async function checkMeetings() {
@@ -312,7 +326,7 @@ async function tick() {
   }
 
   await checkMeetings();
-  await maybeBrief(idle);
+  await maybeHelp(idle);
   save();
 }
 
@@ -397,6 +411,9 @@ function setupEvents() {
     next.ollamaModel = /^[\w.:/-]{1,100}$/.test(payload.ollamaModel ?? '') ? payload.ollamaModel : DEFAULTS.ollamaModel;
     next.help = HELP_LEVELS.includes(payload.help) ? payload.help : DEFAULTS.help;
     next.myName = String(payload.myName ?? '').trim().slice(0, 80);
+    const hour = (v) => (Number.isInteger(Number(v)) && v !== '' ? Number(v) : NaN);
+    const [ws, we] = [hour(payload.workStart), hour(payload.workEnd)];
+    Object.assign(next, ws >= 0 && we <= 24 && ws < we ? { workStart: ws, workEnd: we } : WORK_DEFAULTS);
     settings = next;
     save();
     await refreshCalendar();

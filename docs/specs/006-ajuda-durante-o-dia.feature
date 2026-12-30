@@ -31,3 +31,29 @@ Funcionalidade: Ajuda durante o dia
     Quando a pessoa escolhe "Don't show this again"
     Então o resumo do dia não aparece nos dias seguintes
     E um novo ovo não desfaz essa escolha
+
+  @006-05
+  Cenário: Intervalo curto entre reuniões
+    Dado o nível "também o dia todo"
+    E "Alpha" termina às 10:50 e "Retro" começa às 11:00
+    Quando "Alpha" termina
+    Então o pet diz "10 mins until Retro. Stretch, get some water?"
+
+  @006-06
+  Cenário: Tarefa esquecida
+    Dado o nome "Ana" e a tarefa "roteiro" da Ana aberta desde 01/12
+    Quando a pessoa usa o computador em 30/12 no horário de trabalho
+    Então o pet diz "Open for 29 days: roteiro"
+    E não repete no mesmo dia
+
+  @006-07
+  Cenário: Fim do dia
+    Dado o horário de trabalho até as 18 h e uma nota de hoje com 2 decisões e 3 tarefas
+    Quando são 17:15
+    Então o pet resume as reuniões, as notas, as decisões e as tarefas do dia
+
+  @006-08
+  Cenário: Horário de trabalho
+    Dado o horário das 10 h às 19 h
+    Quando são 9:30
+    Então o resumo do dia ainda não aparece

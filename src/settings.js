@@ -28,6 +28,8 @@ T.event.listen('settings-current', ({ payload }) => {
     form.elements.ollamaModel.value = payload.settings.ollamaModel;
     form.elements.help.value = payload.settings.help;
     form.elements.myName.value = payload.settings.myName;
+    form.elements.workStart.value = payload.settings.workStart;
+    form.elements.workEnd.value = payload.settings.workEnd;
     showSummary();
     showModel();
   }
@@ -49,6 +51,8 @@ const saveSettings = () => T.event.emit('settings-save', {
   ollamaModel: form.elements.ollamaModel.value.trim(),
   help: form.elements.help.value,
   myName: form.elements.myName.value.trim(),
+  workStart: form.elements.workStart.value,
+  workEnd: form.elements.workEnd.value,
 });
 
 // ---- Summary model ----

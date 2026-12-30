@@ -19,6 +19,10 @@ pub struct NoteDigest {
     /// `YYYY-MM-DD`.
     pub date: String,
     pub open: Vec<OpenTask>,
+    /// All tasks, open or done, for the end-of-day count.
+    pub tasks: usize,
+    /// Items under "## Decisões".
+    pub decisions: usize,
 }
 
 #[derive(Debug, Serialize, PartialEq)]
@@ -38,6 +42,9 @@ pub fn parse(file_name: &str, text: &str) -> Option<NoteDigest> {
     let mut date = String::new();
     let mut title = String::new();
     let mut open = Vec::new();
+    let mut tasks = 0;
+    let mut decisions = 0;
+    let mut section = "";
     let mut lines = text.lines().peekable();
     if lines.peek() == Some(&"---") {
         lines.next();
@@ -60,14 +67,23 @@ pub fn parse(file_name: &str, text: &str) -> Option<NoteDigest> {
                 continue;
             }
         }
+        if let Some(h) = line.strip_prefix("## ") {
+            section = h.trim();
+            continue;
+        }
         if let Some(task) = line.strip_prefix("- [ ] ") {
             open.push(task_line(task));
+            tasks += 1;
+        } else if line.starts_with("- [x] ") || line.starts_with("- [X] ") {
+            tasks += 1;
+        } else if section == "Decisões" && line.starts_with("- ") {
+            decisions += 1;
         }
     }
     if date.is_empty() {
         date = file_name.get(..10).filter(|d| is_date(d))?.to_string();
     }
-    (!title.is_empty()).then_some(NoteDigest { title, date, open })
+    (!title.is_empty()).then_some(NoteDigest { title, date, open, tasks, decisions })
 }
 
 /// "preparar o roteiro ([[Carlos]])" → text and owner.
@@ -104,13 +120,14 @@ pub fn read_dir(dir: &Path) -> Vec<NoteDigest> {
 mod tests {
     use super::*;
 
-    const NOTE: &str = "---\ndata: 2026-12-22\ninicio: \"10:00\"\n---\n\n# Planejamento\n\nDia: [[2026-12-22]]\n\n## Tarefas\n\n- [ ] preparar o roteiro ([[Carlos]])\n- [x] desenhar a tabela ([[Ana]])\n- [ ] avisar o cliente\n\n## Transcrição\n\n- **00:00:05** - [ ] isto é fala, não tarefa\n";
+    const NOTE: &str = "---\ndata: 2026-12-22\ninicio: \"10:00\"\n---\n\n# Planejamento\n\nDia: [[2026-12-22]]\n\n## Decisões\n\n- Migrar no sábado\n- Outbox\n\n## Tarefas\n\n- [ ] preparar o roteiro ([[Carlos]])\n- [x] desenhar a tabela ([[Ana]])\n- [ ] avisar o cliente\n\n## Transcrição\n\n- **00:00:05** - [ ] isto é fala, não tarefa\n";
 
     #[test]
     fn reads_title_date_and_open_tasks() {
         let d = parse("x.md", NOTE).unwrap();
         assert_eq!(d.title, "Planejamento");
         assert_eq!(d.date, "2026-12-22");
+        assert_eq!((d.tasks, d.decisions), (3, 2));
         assert_eq!(
             d.open,
             vec![

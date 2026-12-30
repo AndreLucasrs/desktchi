@@ -42,10 +42,18 @@
           <select name="help" aria-describedby="help-help">
             <option value="off">Only breaks and meeting alerts</option>
             <option value="light">Also what is still open before a meeting</option>
-            <option value="on">Also a summary of the day, once in the morning</option>
+            <option value="on">Also the day: summary, breaks between meetings, old tasks, end of day</option>
           </select>
         </label>
         <small id="help-help">Uses your calendar and meeting notes, on this computer only.</small>
+        <div class="hours">
+          <label class="number">Working day starts at (hour)
+            <input name="workStart" type="number" min="0" max="23" step="1">
+          </label>
+          <label class="number">Working day ends at (hour)
+            <input name="workEnd" type="number" min="1" max="24" step="1">
+          </label>
+        </div>
         <label>Your name, as it shows up in meeting notes
           <input name="myName" type="text" autocomplete="name" spellcheck="false" placeholder="Ana">
         </label>

@@ -241,3 +241,16 @@ test('a new egg keeps the choices about notes and help', async (t) => {
   await pet.send('pet-command', 'reset-egg');
   assert.ok(JSON.parse(pet.store.state).helpOff.includes('brief'));
 });
+
+test('a short gap between meetings brings a break, without waiting for the hourly limit', async (t) => {
+  const pet = await openPet(t, { help: 'on', maxHours: 1000 });
+  await pet.choose('OK'); // the summary of the day
+  const time = (ms) => new Date(ms).toISOString().replace(/[-:]|\.\d+/g, '');
+  pet.calendar = [
+    `BEGIN:VEVENT\nUID:a\nDTSTART:${time(START + 30 * MIN)}\nDURATION:PT30M\nSUMMARY:Alpha\nEND:VEVENT`,
+    `BEGIN:VEVENT\nUID:b\nDTSTART:${time(START + 70 * MIN)}\nDURATION:PT30M\nSUMMARY:Beta\nEND:VEVENT`,
+  ].join('\n');
+  await pet.send('pet-command', 'refresh-calendar');
+  await pet.wait(60 * MIN, 15_000);
+  assert.match(pet.lines().join(' '), /until Beta\. Stretch/);
+});

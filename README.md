@@ -55,9 +55,13 @@ In **Settings → Help during the day**, choose how much the pet speaks up:
 
 - **Only breaks and meeting alerts.**
 - **Also what is still open before a meeting** (default): with the meeting alert, the open tasks from the last note of a meeting with the same title, like "Still open from Dec 22: Carlos: roteiro".
-- **Also a summary of the day**, once, the first time you use the computer after 7 am: meetings left, the first free hour and, with your name filled in, how many open tasks in meeting notes have your name.
+- **Also the day**:
+  - a summary, once, at the start of your working day: meetings left, the first free hour and, with your name filled in, your open tasks in meeting notes;
+  - a short break when a meeting ends and the next one starts in 3 to 15 minutes;
+  - once a day, the oldest task with your name that has been open for a week or more;
+  - in the last hour of your working day, how many meetings, notes, decisions and tasks the day had.
 
-Each message has **Don't show this again**. Nothing leaves your computer: it reads your calendar and your meeting notes.
+Set your working hours there too (8 am to 6 pm by default). Summaries and reminders come at most once an hour, and each message has **Don't show this again**. Nothing leaves your computer: it reads your calendar and your meeting notes.
 
 ## Meeting notes
 
