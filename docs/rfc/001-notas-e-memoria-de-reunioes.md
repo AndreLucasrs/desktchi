@@ -501,7 +501,7 @@ As fases 1 e 2 estão em PRs empilhados: cada um parte do anterior, e o diff de 
 - **Antes do #6:** uma gravação real no app, no macOS (gravar, parar, ver a nota e a janela de notas). No Windows, se ninguém tiver como testar, a gravação entra como limite conhecido no README.
 - **Merge com "Create a merge commit"** em cada um. Com squash, o PR seguinte passa a mostrar os commits do anterior como mudança e precisa de rebase na `main`.
 - **Cada merge que mexe em `src/` gera uma versão** (`release.yml`), e os `feat` sobem a versão do meio. Se a equipe preferir uma versão só, dá para juntar apenas o #8, que já traz o #6 e o #7, e fechar os dois.
-- **Depois de cada merge,** o PR seguinte troca a base para a `main` sozinho; vale rodar o CI de novo antes do próximo.
+- **Depois de cada merge,** o diff do PR seguinte encolhe sozinho, porque todos já apontam para a `main`; vale rodar o CI de novo antes do próximo.
 
 ## 7. Custo estimado
 
