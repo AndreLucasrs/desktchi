@@ -49,6 +49,16 @@ The pet then warns you before each meeting and when it starts. It checks the cal
 
 Anyone with this link can read your calendar, so don't share it.
 
+## Help during the day
+
+In **Settings → Help during the day**, choose how much the pet speaks up:
+
+- **Only breaks and meeting alerts.**
+- **Also what is still open before a meeting** (default): with the meeting alert, the open tasks from the last note of a meeting with the same title, like "Still open from Dec 22: Carlos: roteiro".
+- **Also a summary of the day**, once, the first time you use the computer after 7 am: meetings left, the first free hour and, with your name filled in, how many open tasks in meeting notes have your name.
+
+Each message has **Don't show this again**. Nothing leaves your computer: it reads your calendar and your meeting notes.
+
 ## Meeting notes
 
 Desktchi can take notes of a meeting from your microphone. It is off until you turn it on in **Settings → Meeting notes**.

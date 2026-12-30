@@ -410,6 +410,13 @@ pub fn open_last_note(rec: tauri::State<Arc<Recorder>>) -> Result<(), String> {
     open_path(&path)
 }
 
+/// Titles, dates and open tasks of the newest notes, for the pet's help during the day.
+#[tauri::command]
+pub async fn notes_digest(app: AppHandle) -> Result<Vec<crate::digest::NoteDigest>, String> {
+    let dir = notes_dir(&app)?;
+    tauri::async_runtime::spawn_blocking(move || crate::digest::read_dir(&dir)).await.map_err(|e| e.to_string())
+}
+
 // ---- Summary (RFC 001, phase 2) ----
 
 // The Claude API key is a secret, like the calendar link: only in the system credential store,

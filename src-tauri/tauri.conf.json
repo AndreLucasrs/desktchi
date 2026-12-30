@@ -28,7 +28,7 @@
         "url": "settings.html",
         "title": "Desktchi settings",
         "width": 400,
-        "height": 860,
+        "height": 960,
         "preventOverflow": true,
         "center": true,
         "visible": false,

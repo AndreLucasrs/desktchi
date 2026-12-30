@@ -30,6 +30,14 @@ export function parseIcsDate(value, params = []) {
   return new Date(y, mo - 1, d, h, mi, s);
 }
 
+// "PT1H30M", "P1D", "PT45M": enough for meetings. Returns ms, or undefined.
+function parseDuration(v) {
+  const m = /^P(?:(\d+)W)?(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+)S)?)?$/.exec(v);
+  if (!m) return undefined;
+  const [w, d, h, mi, s] = m.slice(1).map((x) => Number(x || 0));
+  return ((((w * 7 + d) * 24 + h) * 60 + mi) * 60 + s) * 1000;
+}
+
 const unescapeText = (v) => v.replace(/\\n/gi, ' ').replace(/\\([,;\\])/g, '$1');
 
 export function parseIcs(text) {
@@ -49,6 +57,8 @@ export function parseIcs(text) {
     const [name, ...params] = line.slice(0, i).split(';');
     const value = line.slice(i + 1);
     if (name === 'DTSTART') cur.start = parseIcsDate(value, params);
+    else if (name === 'DTEND') cur.endAt = parseIcsDate(value, params);
+    else if (name === 'DURATION') cur.duration = parseDuration(value);
     else if (name === 'SUMMARY') cur.summary = unescapeText(value);
     else if (name === 'UID') cur.uid = value;
     else if (name === 'RRULE') cur.rrule = value;
@@ -66,6 +76,11 @@ export function parseIcs(text) {
     if (!e.recurrenceId) continue;
     const master = events.find((m) => m.rrule && m.uid === e.uid);
     master?.exdates.push(e.recurrenceId.getTime());
+  }
+  // Every occurrence keeps the length of the first one. Without an end, a meeting counts as 30 minutes.
+  for (const e of events) {
+    if (e.duration === undefined) e.duration = e.endAt && e.start && e.endAt > e.start ? e.endAt - e.start : 30 * 60_000;
+    delete e.endAt;
   }
   return events.filter((e) => !e.cancelled && e.start);
 }

@@ -37,6 +37,20 @@
       <p id="ics-error" class="error" role="alert" hidden></p>
       <button type="button" id="remove-ics" hidden>Remove calendar link</button>
       <fieldset class="notes">
+        <legend>Help during the day</legend>
+        <label>When the pet speaks up
+          <select name="help" aria-describedby="help-help">
+            <option value="off">Only breaks and meeting alerts</option>
+            <option value="light">Also what is still open before a meeting</option>
+            <option value="on">Also a summary of the day, once in the morning</option>
+          </select>
+        </label>
+        <small id="help-help">Uses your calendar and meeting notes, on this computer only.</small>
+        <label>Your name, as it shows up in meeting notes
+          <input name="myName" type="text" autocomplete="name" spellcheck="false" placeholder="Ana">
+        </label>
+      </fieldset>
+      <fieldset class="notes">
         <legend>Meeting notes</legend>
         <label class="check"><input name="notes" type="checkbox"> Offer to take notes before meetings</label>
         <label>Transcription model

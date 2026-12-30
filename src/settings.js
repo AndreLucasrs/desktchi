@@ -26,6 +26,8 @@ T.event.listen('settings-current', ({ payload }) => {
     form.elements.keepAudio.checked = payload.settings.keepAudio;
     form.elements.summary.value = payload.settings.summary;
     form.elements.ollamaModel.value = payload.settings.ollamaModel;
+    form.elements.help.value = payload.settings.help;
+    form.elements.myName.value = payload.settings.myName;
     showSummary();
     showModel();
   }
@@ -45,6 +47,8 @@ const saveSettings = () => T.event.emit('settings-save', {
   keepAudio: form.elements.keepAudio.checked,
   summary: form.elements.summary.value,
   ollamaModel: form.elements.ollamaModel.value.trim(),
+  help: form.elements.help.value,
+  myName: form.elements.myName.value.trim(),
 });
 
 // ---- Summary model ----

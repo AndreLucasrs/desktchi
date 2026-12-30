@@ -86,6 +86,7 @@ const commands = {
   set_claude_key: () => { throw 'the demo does not take API keys, use the app'; },
   has_claude_key: () => false,
   summarize_last_note: () => { throw 'the demo has no notes'; },
+  notes_digest: () => [],
   quit: () => {
     petFrame.hidden = settingsBox.hidden = true;
     petFrame.srcdoc = settingsFrame.srcdoc = '';

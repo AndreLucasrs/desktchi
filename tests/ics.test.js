@@ -161,3 +161,23 @@ test('keeps attendee names, never their addresses', () => {
   assert.deepEqual(e.attendees, ['Silva, Ana', 'Bruno']);
   assert.ok(!JSON.stringify(e).includes('@example.com'));
 });
+
+test('reads how long meetings last', () => {
+  const [a, b, c] = parseIcs(ics(`
+    BEGIN:VEVENT
+    UID:a
+    DTSTART:20261218T150000Z
+    DTEND:20261218T163000Z
+    END:VEVENT
+    BEGIN:VEVENT
+    UID:b
+    DTSTART:20261218T150000Z
+    DURATION:PT45M
+    END:VEVENT
+    BEGIN:VEVENT
+    UID:c
+    DTSTART:20261218T150000Z
+    END:VEVENT
+  `));
+  assert.deepEqual([a.duration, b.duration, c.duration].map((ms) => ms / 60_000), [90, 45, 30]);
+});

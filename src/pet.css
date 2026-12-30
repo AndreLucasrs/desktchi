@@ -54,6 +54,7 @@ body {
   overflow-wrap: anywhere;
 }
 .bubble.list span { -webkit-line-clamp: 1; word-break: break-all; }
+.bubble.list span.wrap { -webkit-line-clamp: 3; word-break: normal; }
 
 .pet {
   width: 100px;

@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod digest;
 mod notes;
 mod recording;
 mod summary;
@@ -180,6 +181,7 @@ fn main() {
             recording::set_claude_key,
             recording::has_claude_key,
             recording::summarize_last_note,
+            recording::notes_digest,
         ])
         .run(tauri::generate_context!())
         .expect("error while running the app");

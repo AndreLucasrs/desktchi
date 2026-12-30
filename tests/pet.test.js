@@ -27,13 +27,13 @@ function element() {
   };
 }
 
-async function openPet(t, settings) {
+async function openPet(t, settings, { notes = [] } = {}) {
   mock.timers.enable({ apis: ['setTimeout', 'setInterval', 'Date'], now: START });
   t.after(() => mock.timers.reset());
   const pet = element();
   const bubble = element();
   const listeners = {};
-  const app = { moves: 0, calendar: null, calls: [] };
+  const app = { moves: 0, calendar: null, calls: [], notes };
   const store = {
     settings: JSON.stringify({ maxHours: 5, breakMinutes: 10, hatchMinutes: 1, remindMinutes: 5, ...settings }),
     state: JSON.stringify({ createdAt: 0, hatched: true, activeSeconds: 0, snoozeUntil: 0 }),
@@ -53,7 +53,7 @@ async function openPet(t, settings) {
         core: {
           invoke: async (name, args) => {
             app.calls.push(name === 'idle_seconds' ? name : [name, args]);
-            return ({ idle_seconds: 0, fetch_ics: app.calendar, stop_recording: '2027-01-15-alpha.md' })[name];
+            return ({ idle_seconds: 0, fetch_ics: app.calendar, stop_recording: '2027-01-15-alpha.md', notes_digest: app.notes })[name];
           },
         },
         event: { listen: (name, handler) => { listeners[name] = handler; }, emit: () => {} },
@@ -69,6 +69,7 @@ async function openPet(t, settings) {
   await import(`../src/pet.js?copy=${copies++}`);
   await flush();
   return Object.assign(app, {
+    store,
     lines: () => (bubble.hidden ? [] : bubble.children.filter((c) => c.textContent !== undefined).map((c) => c.textContent)),
     choices: () => (bubble.hidden ? [] : bubble.children.flatMap((c) => c.children).map((b) => b.textContent)),
     choose: async (label) => {
@@ -205,4 +206,38 @@ test('without a summary model, nothing is sent anywhere', async (t) => {
   pet.click();
   await flush();
   assert.deepEqual(pet.invoked('summarize_last_note'), []);
+});
+
+test('the meeting alert says what is still open from the last one', async (t) => {
+  const pet = await openPet(t, { help: 'light' });
+  pet.notes = [{ title: 'Alpha', date: '2027-01-08', open: [{ text: 'roteiro', owner: 'Carlos' }] }];
+  await pet.meetings(['Alpha', START + 5 * MIN + 15_000]);
+  await pet.wait(15_000);
+  assert.deepEqual(pet.lines(), ['Meeting in 5 min: Alpha', 'Still open from Jan 8: Carlos: roteiro']);
+});
+
+test('with help off, the notes are not even read', async (t) => {
+  const pet = await openPet(t, { help: 'off' });
+  pet.notes = [{ title: 'Alpha', date: '2027-01-08', open: [{ text: 'roteiro', owner: 'Carlos' }] }];
+  await pet.meetings(['Alpha', START + 5 * MIN + 15_000]);
+  await pet.wait(15_000);
+  assert.deepEqual(pet.lines(), ['Meeting in 5 min: Alpha']);
+  assert.ok(!pet.calls.some((c) => c[0] === 'notes_digest'));
+});
+
+test('the summary of the day comes once, and can be turned off', async (t) => {
+  const notes = [{ title: 'Alpha', date: '2027-01-08', open: [{ text: 'roteiro', owner: 'Carlos' }] }];
+  const pet = await openPet(t, { help: 'on', myName: 'Carlos', maxHours: 1000 }, { notes });
+  // START is 12:00 UTC: inside 7 am to 6 pm in the time zones the tests run in.
+  assert.match(pet.lines().join(' '), /No more meetings today\. .* 1 open task with your name/);
+  await pet.choose("Don't show this again");
+  await pet.wait(24 * 3_600_000, 15 * 60_000);
+  assert.ok(!pet.lines().some((l) => /meetings today/.test(l)));
+});
+
+test('a new egg keeps the choices about notes and help', async (t) => {
+  const pet = await openPet(t, { help: 'on', maxHours: 1000 });
+  await pet.choose("Don't show this again");
+  await pet.send('pet-command', 'reset-egg');
+  assert.ok(JSON.parse(pet.store.state).helpOff.includes('brief'));
 });
