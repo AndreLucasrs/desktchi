@@ -289,3 +289,23 @@ test('the Caramelo stretches after waking up, then sits', async (t) => {
   await pet.wait(3500, 500);
   assert.equal(pet.mode(), 'idle');
 });
+
+test('the record button takes a quick note with no meeting, and the stop button ends it', async (t) => {
+  const pet = await openPet(t, {});
+  await pet.send('pet-command', 'record-now');
+  const [start] = pet.invoked('start_recording');
+  assert.equal(start.meeting.title, 'Quick note');
+  assert.equal(start.meeting.start, `${String(new Date(START).getHours()).padStart(2, '0')}:00`);
+  assert.deepEqual(start.meeting.attendees, []);
+  assert.ok(pet.recording());
+
+  await pet.send('pet-command', 'record-now'); // already recording: nothing new
+  assert.equal(pet.invoked('start_recording').length, 1);
+
+  await pet.send('pet-command', 'stop-recording');
+  assert.equal(pet.invoked('stop_recording').length, 1);
+  assert.ok(!pet.recording());
+
+  await pet.send('pet-command', 'stop-recording'); // not recording: nothing to stop
+  assert.equal(pet.invoked('stop_recording').length, 1);
+});

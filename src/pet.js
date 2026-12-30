@@ -451,6 +451,11 @@ function setupEvents() {
     } else if (payload === 'hatch-now') {
       state.createdAt = 0;
       tick();
+    } else if (payload === 'record-now') {
+      // A note with no meeting: from the button in the settings.
+      if (!recording) startNotes({ title: tr('notes.quickTitle'), start: new Date(), attendees: [] });
+    } else if (payload === 'stop-recording') {
+      if (recording) stopNotes();
     } else if (payload === 'refresh-calendar') {
       refreshCalendar().then(reply);
     } else if (payload === 'reset-egg') {

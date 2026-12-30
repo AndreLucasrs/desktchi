@@ -35,7 +35,10 @@ T.event.listen('settings-current', ({ payload }) => {
   const changed = payload.settings.lang !== lang || payload.settings.pet !== pet;
   lang = payload.settings.lang;
   pet = payload.settings.pet;
-  if (changed) applyText();
+  if (changed) {
+    applyText();
+    showRecordButton(isRecording);
+  }
   if (!editing) {
     for (const f of FIELDS) form.elements[f].value = payload.settings[f];
     form.elements.notes.checked = payload.settings.notes;
@@ -180,6 +183,20 @@ removeIcs.addEventListener('click', async () => {
   T.event.emit('pet-command', 'refresh-calendar');
   flash(tr('s.icsRemoved'));
 });
+
+// Record now / Stop: the pet window does the recording, so the button only asks it.
+const recordBtn = document.getElementById('record');
+let isRecording = false;
+function showRecordButton(on) {
+  isRecording = on;
+  recordBtn.textContent = tr(on ? 's.stopRecording' : 's.record');
+  recordBtn.setAttribute('aria-pressed', String(on));
+  recordBtn.classList.toggle('danger', on);
+}
+showRecordButton(false);
+recordBtn.addEventListener('click', () => T.event.emit('pet-command', isRecording ? 'stop-recording' : 'record-now'));
+T.event.listen('recording-changed', ({ payload }) => showRecordButton(payload === true));
+T.core.invoke('recording_status').then((s) => showRecordButton(Boolean(s?.recording))).catch(() => {});
 
 document.querySelectorAll('[data-command]').forEach((b) => {
   b.addEventListener('click', () => T.event.emit('pet-command', b.dataset.command));
