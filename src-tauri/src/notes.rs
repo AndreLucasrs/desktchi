@@ -118,7 +118,7 @@ pub fn render(m: &Meeting, segments: &[Segment], summarized: Option<&Summarized>
         m.date,
     );
     if let Some(s) = summarized {
-        out.push_str(&summary_sections(s));
+        out.push_str(&summary_block(s));
     }
     out.push_str("## Transcrição\n\n");
     let lines: Vec<_> = segments
@@ -135,6 +135,16 @@ pub fn render(m: &Meeting, segments: &[Segment], summarized: Option<&Summarized>
     out
 }
 
+/// Marks around what the model wrote, so a new summary replaces only that part of the note.
+/// HTML comments: Obsidian does not show them.
+pub const SUMMARY_START: &str = "<!-- desktchi:resumo -->";
+pub const SUMMARY_END: &str = "<!-- /desktchi:resumo -->";
+
+/// The model's part of the note, between the marks.
+pub fn summary_block(s: &Summarized) -> String {
+    format!("{SUMMARY_START}\n{}{SUMMARY_END}\n\n", summary_sections(s))
+}
+
 fn summary_sections(s: &Summarized) -> String {
     let sum = s.summary;
     let mut out = format!("> Resumo feito por modelo ({}). Confira com a transcrição.\n\n", one_line(s.by));
@@ -145,10 +155,23 @@ fn summary_sections(s: &Summarized) -> String {
         out.push_str(&paragraphs.join("\n\n"));
         out.push_str("\n\n");
     }
+    for sec in &sum.secoes {
+        out.push_str(&format!("## {}\n\n", one_line(&sec.titulo)));
+        if sec.itens.is_empty() {
+            out.push_str("_Não foi discutido._\n");
+        }
+        for item in &sec.itens {
+            out.push_str(&format!("- {}\n", one_line(item)));
+        }
+        out.push('\n');
+    }
     if !sum.decisoes.is_empty() {
         out.push_str("## Decisões\n\n");
         for d in &sum.decisoes {
-            out.push_str(&format!("- {}\n", one_line(d)));
+            match d.at {
+                Some(at) => out.push_str(&format!("- {} ({})\n", one_line(&d.texto), clock(at))),
+                None => out.push_str(&format!("- {}\n", one_line(&d.texto))),
+            }
         }
         out.push('\n');
     }

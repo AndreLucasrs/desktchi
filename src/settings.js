@@ -319,6 +319,7 @@ T.event.listen('recording-changed', () => syncRecording());
 document.querySelectorAll('[data-command]').forEach((b) => {
   b.addEventListener('click', () => T.event.emit('pet-command', b.dataset.command));
 });
+$('see-notes').addEventListener('click', () => T.core.invoke('show_notes', { file: null }));
 $('new-egg').addEventListener('click', () => $('new-egg-dialog').showModal());
 $('quit').addEventListener('click', () => T.core.invoke('quit'));
 T.app.getVersion().then((v) => { $('version').textContent = `Desktchi ${v}`; });

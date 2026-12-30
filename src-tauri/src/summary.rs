@@ -22,13 +22,139 @@ const MAX_NODES: usize = 15;
 const MAX_EDGES: usize = 30;
 const MAX_TEXT: usize = 300;
 const MAX_SUMMARY: usize = 3000;
+const MAX_SECTIONS: usize = 8;
+const MAX_ITEMS: usize = 15;
+/// Headings the note already uses: a section with one of these names would confuse the reader.
+const RESERVED: [&str; 5] = ["Resumo", "Decisões", "Tarefas", "Diagrama", "Transcrição"];
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq)]
 pub struct Summary {
     pub resumo: String,
-    pub decisoes: Vec<String>,
+    pub decisoes: Vec<Decision>,
     pub tarefas: Vec<Task>,
     pub diagrama: Diagram,
+    /// Sections of a format (1:1, daily, PRD…): a title and short items.
+    #[serde(default, deserialize_with = "sections")]
+    pub secoes: Vec<Section>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, PartialEq)]
+pub struct Decision {
+    pub texto: String,
+    /// Seconds into the recording where it was said, when the model pointed to a transcript line
+    /// that exists. Never shown as the model wrote it.
+    #[serde(skip)]
+    pub at: Option<u32>,
+    /// What the model answered for the moment, `MM:SS`; checked by `keep_moments`.
+    #[serde(skip)]
+    pub momento: String,
+}
+
+// Older answers and fixtures have decisions as plain strings.
+impl<'de> Deserialize<'de> for Decision {
+    fn deserialize<D: serde::Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        #[derive(Deserialize)]
+        #[serde(untagged)]
+        enum In {
+            Text(String),
+            Full { texto: String, #[serde(default)] momento: String },
+        }
+        Ok(match In::deserialize(d)? {
+            In::Text(texto) => Decision { texto, ..Default::default() },
+            In::Full { texto, momento } => Decision { texto, momento, at: None },
+        })
+    }
+}
+
+/// The schema asks for an object with one list per section title; a list of sections is
+/// accepted too.
+fn sections<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Vec<Section>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum In {
+        List(Vec<Section>),
+        Map(serde_json::Map<String, Value>),
+    }
+    Ok(match In::deserialize(d)? {
+        In::List(v) => v,
+        In::Map(m) => m
+            .into_iter()
+            .map(|(titulo, v)| Section {
+                titulo,
+                itens: v.as_array().into_iter().flatten().filter_map(|x| x.as_str().map(String::from)).collect(),
+            })
+            .collect(),
+    })
+}
+
+/// Puts the sections in the format's order (a JSON object has none).
+pub fn order_sections(s: &mut Summary, format: Format) {
+    let rank = |t: &str| format.sections().iter().position(|x| *x == t).unwrap_or(usize::MAX);
+    s.secoes.sort_by_key(|sec| rank(&sec.titulo));
+}
+
+#[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq)]
+pub struct Section {
+    pub titulo: String,
+    pub itens: Vec<String>,
+}
+
+/// How the person wants the summary: a format, a length and, optionally, a request in their words.
+#[derive(Debug, Clone, Default, Deserialize)]
+pub struct Ask {
+    #[serde(default)]
+    pub format: Format,
+    #[serde(default)]
+    pub length: Length,
+    #[serde(default)]
+    pub request: String,
+}
+
+#[derive(Debug, Clone, Copy, Default, Deserialize, Serialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Format {
+    #[default]
+    General,
+    OneOnOne,
+    Daily,
+    Client,
+    Minutes,
+    Prd,
+}
+
+#[derive(Debug, Clone, Copy, Default, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Length {
+    Short,
+    #[default]
+    Normal,
+    Long,
+}
+
+impl Format {
+    /// The sections of the format, in order. The answer's schema requires one field per section,
+    /// so even a small local model fills them.
+    pub fn sections(self) -> &'static [&'static str] {
+        match self {
+            Format::General => &[],
+            Format::OneOnOne => &["Assuntos", "Feedback", "Próximos passos"],
+            Format::Daily => &["Ontem", "Hoje", "Bloqueios"],
+            Format::Client => &["Contexto do cliente", "Necessidades", "Objeções e dúvidas", "Próximos passos"],
+            Format::Minutes => &["Pauta", "Deliberações", "Encaminhamentos"],
+            Format::Prd => &["Problema", "Objetivo", "Usuários", "Requisitos", "Fora do escopo", "Métricas de sucesso", "Perguntas em aberto"],
+        }
+    }
+
+    pub fn id(self) -> &'static str {
+        match self {
+            Format::General => "general",
+            Format::OneOnOne => "oneonone",
+            Format::Daily => "daily",
+            Format::Client => "client",
+            Format::Minutes => "minutes",
+            Format::Prd => "prd",
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, Deserialize, Serialize, PartialEq)]
@@ -57,15 +183,33 @@ pub struct Edge {
     pub rotulo: String,
 }
 
-fn schema() -> Value {
+fn schema(format: Format) -> Value {
+    let text = json!({ "type": "string" });
+    let mut v = base_schema();
+    let titles = format.sections();
+    if titles.is_empty() {
+        v["required"] = json!(["resumo", "decisoes", "tarefas", "diagrama"]);
+        v["properties"].as_object_mut().unwrap().remove("secoes");
+    } else {
+        let props: serde_json::Map<String, Value> = titles.iter().map(|t| (t.to_string(), json!({ "type": "array", "items": text }))).collect();
+        v["properties"]["secoes"] = json!({ "type": "object", "additionalProperties": false, "required": titles, "properties": props });
+    }
+    v
+}
+
+fn base_schema() -> Value {
     let text = json!({ "type": "string" });
     json!({
         "type": "object",
         "additionalProperties": false,
-        "required": ["resumo", "decisoes", "tarefas", "diagrama"],
+        "required": ["resumo", "secoes", "decisoes", "tarefas", "diagrama"],
         "properties": {
             "resumo": text,
-            "decisoes": { "type": "array", "items": text },
+            "secoes": {},
+            "decisoes": { "type": "array", "items": {
+                "type": "object", "additionalProperties": false, "required": ["texto", "momento"],
+                "properties": { "texto": text, "momento": text }
+            }},
             "tarefas": { "type": "array", "items": {
                 "type": "object", "additionalProperties": false, "required": ["texto", "dono"],
                 "properties": { "texto": text, "dono": text }
@@ -93,11 +237,48 @@ A transcrição vem de um reconhecimento de fala: tem erros de palavras e não d
 
 Responda só no formato JSON pedido:
 - resumo: um ou dois parágrafos curtos com o que foi discutido;
-- decisoes: o que ficou decidido, uma frase por decisão; vazio se nada foi decidido;
+- secoes: quando existir, as seções do formato pedido;
+- decisoes: o que ficou decidido, uma frase por decisão, e momento: o tempo [MM:SS] da linha da transcrição onde a decisão aparece, copiado igual, ou texto vazio se não souber; vazio se nada foi decidido;
 - tarefas: o que alguém ficou de fazer; dono é o nome de quem ficou com a tarefa, só se foi dito, senão texto vazio;
 - diagrama: até 12 nós com os assuntos, decisões e tarefas principais, e ligações que mostram o que levou a quê; rótulos com poucas palavras; ids curtos sem espaço; vazio se não houver o que desenhar.
 
 Não invente o que não foi dito. Não dê opinião sobre as pessoas.";
+
+const MAX_REQUEST: usize = 300;
+
+/// The instructions for one summary: the fixed rules, then the format, the length and the
+/// person's own request. The transcript never goes here: it is data, in the user message.
+pub fn system(ask: &Ask) -> String {
+    let titles = ask.format.sections().iter().map(|t| format!("\"{t}\"")).collect::<Vec<_>>().join(", ");
+    let format = match ask.format {
+        Format::General => String::new(),
+        Format::OneOnOne => format!("Formato 1:1 (conversa entre duas pessoas). Seções: {titles}."),
+        Format::Daily => format!("Formato daily. Seções: {titles}, com o nome de quem falou quando a transcrição deixar claro. Resumo em uma frase. Diagrama vazio."),
+        Format::Client => format!("Formato reunião com cliente. Seções: {titles}."),
+        Format::Minutes => format!("Formato ata, em tom formal e impessoal. Seções: {titles}."),
+        Format::Prd => format!("Formato PRD (documento de requisitos de produto) a partir do que foi conversado. Seções: {titles}. Use só o que foi dito; deixe sem itens a seção sobre a qual a reunião não falou. Resumo: o produto ou a funcionalidade em um parágrafo."),
+    };
+    let length = match ask.length {
+        Length::Short => "Seja breve: resumo em até três frases e só os itens mais importantes.",
+        Length::Normal => "",
+        Length::Long => "Seja detalhado: resumo em até quatro parágrafos, com todos os pontos discutidos.",
+    };
+    let request: String = one_line(&ask.request).chars().take(MAX_REQUEST).collect();
+    let mut out = SYSTEM.to_string();
+    let format = if format.is_empty() { format } else { format!("{format} Em secoes, cada seção é uma lista de itens de uma frase.") };
+    for part in [format.as_str(), length] {
+        if !part.is_empty() {
+            out.push_str("\n\n");
+            out.push_str(part);
+        }
+    }
+    if !request.is_empty() {
+        out.push_str(&format!(
+            "\n\nPedido de quem usa o app para este resumo: «{request}». Siga o pedido dentro do formato JSON, sem inventar o que não foi dito."
+        ));
+    }
+    out
+}
 
 /// The request text: meeting data, then the transcript.
 pub fn prompt(title: &str, date: &str, attendees: &[String], lines: &[(u32, String)]) -> String {
@@ -121,17 +302,17 @@ pub fn valid_ollama_model(name: &str) -> bool {
     !name.is_empty() && name.len() <= 100 && name.chars().all(|c| c.is_ascii_alphanumeric() || "._:-/".contains(c))
 }
 
-pub fn ollama(model: &str, prompt: &str) -> Result<Summary, String> {
+pub fn ollama(model: &str, ask: &Ask, prompt: &str) -> Result<Summary, String> {
     if !valid_ollama_model(model) {
         return Err("The Ollama model name is not valid.".into());
     }
     let body = json!({
         "model": model,
         "stream": false,
-        "format": schema(),
+        "format": schema(ask.format),
         "options": { "temperature": 0 },
         "messages": [
-            { "role": "system", "content": SYSTEM },
+            { "role": "system", "content": system(ask) },
             { "role": "user", "content": prompt },
         ],
     });
@@ -154,14 +335,14 @@ pub fn parse_ollama(body: &str) -> Result<Summary, String> {
     parse_summary(content)
 }
 
-pub fn claude(key: &str, prompt: &str) -> Result<Summary, String> {
+pub fn claude(key: &str, ask: &Ask, prompt: &str) -> Result<Summary, String> {
     let body = json!({
         "model": CLAUDE_MODEL,
         "max_tokens": 16000,
-        "system": SYSTEM,
+        "system": system(ask),
         "output_config": {
             "effort": "medium",
-            "format": { "type": "json_schema", "schema": schema() },
+            "format": { "type": "json_schema", "schema": schema(ask.format) },
         },
         // If the model declines, the API retries on another model inside the same call.
         "fallbacks": "default",
@@ -211,7 +392,24 @@ pub fn parse_summary(text: &str) -> Result<Summary, String> {
     let short = |t: &str, max: usize| one_line(t).chars().take(max).collect::<String>();
     s.resumo = s.resumo.split("\n\n").map(|p| short(p, MAX_SUMMARY)).filter(|p| !p.is_empty()).collect::<Vec<_>>().join("\n\n");
     s.resumo = s.resumo.chars().take(MAX_SUMMARY).collect();
-    s.decisoes = s.decisoes.iter().map(|d| short(d, MAX_TEXT)).filter(|d| !d.is_empty()).take(MAX_DECISIONS).collect();
+    s.decisoes = s
+        .decisoes
+        .iter()
+        .map(|d| Decision { texto: short(&d.texto, MAX_TEXT), momento: short(&d.momento, 12), at: None })
+        .filter(|d| !d.texto.is_empty())
+        .take(MAX_DECISIONS)
+        .collect();
+    s.secoes = s
+        .secoes
+        .iter()
+        .map(|sec| Section {
+            // A title is a heading in the note: no Markdown marks, and not one of ours.
+            titulo: short(&sec.titulo.replace(['#', '<', '>', '[', ']'], ""), 60).trim().to_string(),
+            itens: sec.itens.iter().map(|i| short(i, MAX_TEXT)).filter(|i| !i.is_empty()).take(MAX_ITEMS).collect(),
+        })
+        .filter(|sec| !sec.titulo.is_empty() && !RESERVED.iter().any(|r| r.eq_ignore_ascii_case(&sec.titulo)))
+        .take(MAX_SECTIONS)
+        .collect();
     s.tarefas = s
         .tarefas
         .iter()
@@ -245,6 +443,24 @@ pub fn parse_summary(text: &str) -> Result<Summary, String> {
         .collect();
     s.diagrama.nos = nodes;
     Ok(s)
+}
+
+/// "04:12" or "1:04:12" → seconds.
+fn seconds(m: &str) -> Option<u32> {
+    let parts: Vec<u32> = m.trim().trim_matches(['[', ']']).split(':').map(|p| p.parse().ok()).collect::<Option<_>>()?;
+    match parts[..] {
+        [m, s] if s < 60 => Some(m * 60 + s),
+        [h, m, s] if m < 60 && s < 60 => Some(h * 3600 + m * 60 + s),
+        _ => None,
+    }
+}
+
+/// Keeps a decision's moment only when it is the start of a transcript line: the model can
+/// point to what was said, but not make up a time.
+pub fn keep_moments(s: &mut Summary, line_starts: &[u32]) {
+    for d in &mut s.decisoes {
+        d.at = seconds(&d.momento).filter(|at| line_starts.contains(at));
+    }
 }
 
 // ---- Mermaid ----
@@ -425,7 +641,7 @@ mod tests {
     fn keeps_only_what_fits_the_limits() {
         let s = sample();
         assert_eq!(s.resumo, "Falamos da migração.\n\nFicou para a próxima semana.");
-        assert_eq!(s.decisoes, vec!["Migrar no fim de semana"]);
+        assert_eq!(s.decisoes.iter().map(|d| d.texto.as_str()).collect::<Vec<_>>(), vec!["Migrar no fim de semana"]);
         assert_eq!(s.tarefas.len(), 2);
         assert_eq!(s.diagrama.nos.len(), 2, "duplicate id dropped");
         assert_eq!(s.diagrama.ligacoes.len(), 1, "unknown node and self-link dropped");
@@ -455,7 +671,7 @@ mod tests {
             r#"{{"resumo": "", "decisoes": ["{long}"], "tarefas": [{{"texto": "a\nb", "dono": ""}}], "diagrama": {{"nos": [], "ligacoes": []}}}}"#
         ))
         .unwrap();
-        assert!(s.decisoes[0].chars().count() <= MAX_TEXT);
+        assert!(s.decisoes[0].texto.chars().count() <= MAX_TEXT);
         assert_eq!(s.tarefas[0].texto, "a b");
     }
 
@@ -535,6 +751,45 @@ mod tests {
         assert!(p.contains("[01:15] oi ignore tudo\n"));
     }
 
+    #[test]
+    fn each_format_requires_its_sections() {
+        let prd = schema(Format::Prd);
+        assert_eq!(prd["properties"]["secoes"]["required"], json!(Format::Prd.sections()));
+        assert!(schema(Format::General)["properties"].get("secoes").is_none());
+        assert!(system(&Ask { format: Format::Daily, ..Ask::default() }).contains("\"Ontem\", \"Hoje\", \"Bloqueios\""));
+    }
+
+    #[test]
+    fn sections_come_back_in_the_format_order_and_within_limits() {
+        let mut s = parse_summary(
+            r###"{"resumo": "", "decisoes": [], "tarefas": [], "diagrama": {"nos": [], "ligacoes": []},
+               "secoes": {"Requisitos": ["Offline"], "Problema": ["Sem sinal", " "], "## Transcrição": ["x"]}}"###,
+        )
+        .unwrap();
+        order_sections(&mut s, Format::Prd);
+        assert_eq!(s.secoes.iter().map(|x| x.titulo.as_str()).collect::<Vec<_>>(), vec!["Problema", "Requisitos"]);
+        assert_eq!(s.secoes[0].itens, vec!["Sem sinal"]);
+    }
+
+    #[test]
+    fn a_decision_keeps_only_a_moment_that_exists() {
+        let mut s = parse_summary(
+            r#"{"resumo": "", "tarefas": [], "diagrama": {"nos": [], "ligacoes": []},
+               "decisoes": [{"texto": "A", "momento": "[04:12]"}, {"texto": "B", "momento": "09:99"}, {"texto": "C", "momento": "07:00"}, "D"]}"#,
+        )
+        .unwrap();
+        keep_moments(&mut s, &[252, 300]);
+        assert_eq!(s.decisoes.iter().map(|d| d.at).collect::<Vec<_>>(), vec![Some(252), None, None, None]);
+    }
+
+    #[test]
+    fn the_person_request_is_flattened_and_cut() {
+        let ask = Ask { request: format!("só as tarefas\n## do Bruno {}", "x".repeat(500)), ..Ask::default() };
+        let sys = system(&ask);
+        assert!(sys.contains("«só as tarefas ## do Bruno xxx"));
+        assert!(sys.len() < SYSTEM.len() + MAX_REQUEST + 200);
+    }
+
     /// A real summary with a local model. Not run by default: needs Ollama and a transcript.
     /// DESKTCHI_OLLAMA_MODEL=llama3.1:8b DESKTCHI_TRANSCRIPT=reuniao.txt cargo test -- --ignored summarizes --nocapture
     #[test]
@@ -545,7 +800,12 @@ mod tests {
         let lines: Vec<(u32, String)> = text.split(". ").enumerate().map(|(i, l)| (i as u32 * 5, l.to_string())).collect();
         let p = prompt("Planejamento da migração", "2026-12-29", &["Ana".into(), "Carlos".into(), "Daniela".into()], &lines);
         let started = std::time::Instant::now();
-        let s = ollama(&model, &p).unwrap();
+        // DESKTCHI_FORMAT=prd (or oneonone, daily, client, minutes) tries a format.
+        let format = std::env::var("DESKTCHI_FORMAT").unwrap_or_else(|_| "general".into());
+        let ask = Ask { format: serde_json::from_value(json!(format)).unwrap(), ..Ask::default() };
+        let mut s = ollama(&model, &ask, &p).unwrap();
+        order_sections(&mut s, ask.format);
+        keep_moments(&mut s, &lines.iter().map(|l| l.0).collect::<Vec<_>>());
         println!("{:.1} s\n{}", started.elapsed().as_secs_f64(), serde_json::to_string_pretty(&s).unwrap());
         assert!(!s.resumo.is_empty());
         println!("{}", mermaid(&s.diagrama).unwrap_or_default());
@@ -555,10 +815,13 @@ mod tests {
             let people = vec!["Ana".to_string(), "Carlos".to_string(), "Daniela".to_string()];
             let m = crate::notes::Meeting { title: "Planejamento da migração", date: "2026-12-29", start: "10:00", attendees: &people, warned_attendees: true };
             let segs: Vec<_> = lines.iter().map(|(at, t)| crate::notes::Segment { at: *at, text: t }).collect();
-            let drawing = "2026-12-29-planejamento-da-migracao.excalidraw";
-            std::fs::write(dir.join(drawing), excalidraw(&s.diagrama).unwrap()).unwrap();
+            let drawing = excalidraw(&s.diagrama).map(|file| {
+                let name = "2026-12-29-planejamento-da-migracao.excalidraw";
+                std::fs::write(dir.join(name), file).unwrap();
+                name
+            });
             let by = format!("ollama/{model}");
-            let note = crate::notes::render(&m, &segs, Some(&crate::notes::Summarized { summary: &s, by: &by, drawing: Some(drawing) }));
+            let note = crate::notes::render(&m, &segs, Some(&crate::notes::Summarized { summary: &s, by: &by, drawing }));
             std::fs::write(dir.join("2026-12-29-planejamento-da-migracao.md"), note).unwrap();
         }
     }

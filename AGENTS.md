@@ -33,6 +33,8 @@ There is no bundler and no framework: the files in `src/` are served as they are
 | --- | --- |
 | `src/pet.js` | Pet window (`main`): state, 15 s tick, walking, speech bubble, pointer, tested in `tests/pet.test.js` with a fake window and clock |
 | `src/settings.js` | Settings window (`settings`): the pet's drawing (copied from `index.html`), Record now, and sections that show their values and save on every change; the calendar link and the Claude key only with their own buttons |
+| `src/notes.js` | Notes window (`notes`): list, summary or transcript of one note, Improve in a format; asks the pet window for the settings |
+| `src/notedoc.js` | Reads a note's Markdown into properties, sections, tasks, moments and transcript, with no DOM, tested in `tests/notedoc.test.js` |
 | `src/ics.js` | `.ics` parser and recurrence, with no DOM or Tauri, tested in `tests/ics.test.js` |
 | `src/i18n.js` | All app text in English and Portuguese, with a variant per pet (`key@caramelo`); `t(lang, key, vars, pet)` |
 | `src/proactive.js` | Help during the day: open tasks before a meeting, summary of the day, with no DOM or Tauri, tested in `tests/proactive.test.js` |
@@ -42,6 +44,7 @@ There is no bundler and no framework: the files in `src/` are served as they are
 | `src-tauri/src/summary.rs` | Meeting summary by Ollama or the Claude API: fixed JSON schema, limits, Mermaid and `.excalidraw` built from the JSON; commands live in `recording.rs` (`summarize_last_note`, `set_claude_key`, `has_claude_key`) |
 | `src-tauri/src/digest.rs` | Reads titles, dates and open `- [ ]` tasks of the notes for `proactive.js` (command `notes_digest`) |
 | `src-tauri/src/open.rs` | Opens a note in Obsidian (`obsidian://`, only inside a vault), VS Code (`vscode://`) or the default app; the webview sends only the choice |
+| `src-tauri/src/library.rs` | Notes window: lists Desktchi's notes, reads one by plain file name (`resolve`), puts a new summary between the marks (`replace_summary`); commands live in `recording.rs` (`list_notes`, `read_note`, `open_note`, `summarize_note`, `show_notes`) |
 | `src-tauri/src/notes.rs` | Note file name and Markdown text, with no I/O beyond checking the name is free |
 | `src-tauri/tauri.conf.json` | Windows, CSP and bundle |
 | `scripts/release.js` | Next version and release notes, tested in `tests/release.test.js` |
@@ -63,6 +66,8 @@ There is no bundler and no framework: the files in `src/` are served as they are
 - **Calendar text is untrusted.** Show it with `textContent`, never `innerHTML`.
 - **Meeting audio never leaves the computer** and is not written to disk unless the person chose to keep it. Meeting titles, names and speech are untrusted: `notes.rs` keeps them on one line, and the webview shows them with `textContent`. `open_last_note` and the notes folder take no path from the webview: the folder is picked in a dialog opened by Rust. A new model needs its SHA-256 and size in `MODELS`.
 - **The Claude API key is a secret, like the calendar link:** only in the credential store, never sent back to the webview or put in error messages.
+- **Notes are asked for by file name**, never by path: `library::resolve` takes a plain `.md` name in the notes folder. A new summary replaces only what is between `<!-- desktchi:resumo -->` and `<!-- /desktchi:resumo -->`.
+- **A summary format is a list of section titles** in `summary::Format::sections`; the answer's schema requires one field per title, which small local models need.
 - **Models answer only JSON.** Never let a model write Markdown, Mermaid or Excalidraw directly: `summary.rs` builds them from the parsed, limited JSON, and the transcript is untrusted text in the prompt.
 - **The CSP allows only local files.** No CDN, inline scripts or inline styles.
 - **A new Tauri window API** may need a permission in `src-tauri/capabilities/`: `pet.json` or `settings.json`, by window.

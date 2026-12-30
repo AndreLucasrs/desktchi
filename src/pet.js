@@ -131,6 +131,9 @@ async function startNotes(alert, always = false) {
   say(always ? tr('notes.startedAlways', { title: alert.title }) : tr('notes.started'), 8000);
 }
 
+// The notes window, on this note: summary, transcript and Improve.
+const showNotes = (file) => T.core.invoke('show_notes', { file }).catch((err) => say(String(err), 8000));
+
 // Opens the note where the person chose. Obsidian needs the notes folder inside a vault.
 async function openNote() {
   try {
@@ -142,10 +145,11 @@ async function openNote() {
 }
 
 async function stopNotes() {
+  let file;
   showRecording(false);
   say(tr('notes.finishing'), 0);
   try {
-    await T.core.invoke('stop_recording');
+    file = await T.core.invoke('stop_recording');
   } catch (err) {
     bubble.hidden = true;
     say(String(err), 10_000);
@@ -160,16 +164,16 @@ async function stopNotes() {
     } catch (err) {
       bubble.hidden = true;
       ask(tr('notes.noSummary', { error: err }), [
+        [tr('notes.view'), () => showNotes(file)],
         [tr('notes.open'), openNote],
-        [tr('ok'), () => {}],
       ], 30_000);
       return;
     }
     bubble.hidden = true;
   }
   ask(tr('notes.saved'), [
+    [tr('notes.view'), () => showNotes(file)],
     [tr('notes.open'), openNote],
-    [tr('notes.notNow'), () => {}],
   ], 30_000);
 }
 

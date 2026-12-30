@@ -33,6 +33,18 @@
         "center": true,
         "visible": false,
         "resizable": false
+      },
+      {
+        "label": "notes",
+        "url": "notes.html",
+        "title": "Desktchi notes",
+        "width": 880,
+        "height": 640,
+        "minWidth": 640,
+        "minHeight": 440,
+        "center": true,
+        "visible": false,
+        "resizable": true
       }
     ],
     "security": {

@@ -167,7 +167,7 @@ test('asks before a meeting, records on yes and stops on click', async (t) => {
   await flush();
   assert.equal(pet.invoked('stop_recording').length, 1);
   assert.ok(!pet.recording());
-  assert.deepEqual(pet.choices(), ['Open', 'Not now']);
+  assert.deepEqual(pet.choices(), ['See', 'Open']);
 });
 
 test('no notes question while notes are off', async (t) => {
@@ -201,7 +201,7 @@ test('with a summary model, the note is summarized before offering to open it', 
   pet.click();
   await flush();
   assert.deepEqual(pet.invoked('summarize_last_note'), [{ provider: 'ollama', ollamaModel: 'llama3.1:8b' }]);
-  assert.deepEqual(pet.choices(), ['Open', 'Not now']);
+  assert.deepEqual(pet.choices(), ['See', 'Open']);
 });
 
 test('without a summary model, nothing is sent anywhere', async (t) => {

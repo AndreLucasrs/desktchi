@@ -1,6 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod digest;
+mod library;
 mod notes;
 mod open;
 mod recording;
@@ -139,12 +140,16 @@ fn show_settings(app: &tauri::AppHandle) {
 // The only way to the settings without a mouse: the pet window can't be reached by keyboard.
 fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
     let settings = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
+    let notes = MenuItem::with_id(app, "notes", "Meeting notes", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Desktchi", true, None::<&str>)?;
     let mut tray = TrayIconBuilder::with_id("main")
         .tooltip("Desktchi")
-        .menu(&Menu::with_items(app, &[&settings, &quit])?)
+        .menu(&Menu::with_items(app, &[&settings, &notes, &quit])?)
         .on_menu_event(|app, event| match event.id().as_ref() {
             "settings" => show_settings(app),
+            "notes" => {
+                let _ = recording::show_notes(app.clone(), None);
+            }
             "quit" => app.exit(0),
             _ => {}
         });
@@ -183,6 +188,11 @@ fn main() {
             recording::has_claude_key,
             recording::summarize_last_note,
             recording::notes_digest,
+            recording::list_notes,
+            recording::read_note,
+            recording::open_note,
+            recording::summarize_note,
+            recording::show_notes,
         ])
         .run(tauri::generate_context!())
         .expect("error while running the app");

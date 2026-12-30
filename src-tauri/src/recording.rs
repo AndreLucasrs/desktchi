@@ -257,8 +257,6 @@ pub struct Recorder {
 #[derive(Clone)]
 struct LastNote {
     path: PathBuf,
-    /// The text Desktchi wrote, to tell whether the person edited the file since.
-    written: String,
     meeting: MeetingInfo,
     lines: Vec<(u32, String)>,
 }
@@ -374,9 +372,9 @@ pub async fn stop_recording(app: AppHandle, rec: tauri::State<'_, Arc<Recorder>>
             (from, format!("[{} a {} não transcrito: a transcrição ficou para trás]", clock(from), clock(to)))
         }));
         lines.sort_by_key(|l| l.0);
-        let mut last = LastNote { path: path.clone(), written: String::new(), meeting: m.clone(), lines };
-        last.written = notes::render(&last.meeting(), &last.segments(), None);
-        std::fs::write(&path, &last.written).map_err(|e| e.to_string())?;
+        let last = LastNote { path: path.clone(), meeting: m.clone(), lines };
+        std::fs::write(&path, notes::render(&last.meeting(), &last.segments(), None)).map_err(|e| e.to_string())?;
+        let _ = app.emit("notes-changed", ());
         if let Some(wav) = &active.wav {
             std::fs::rename(wav, path.with_extension("wav")).map_err(|e| e.to_string())?;
         }
@@ -448,52 +446,96 @@ pub fn has_claude_key() -> bool {
     claude_key_entry().is_ok_and(|e| e.get_password().is_ok())
 }
 
-/// Summarizes the last note with the chosen model and rewrites it with summary, decisions,
-/// tasks and diagram, plus an `.excalidraw` copy of the diagram next to it.
+/// One summary at a time: a local model uses most of the computer while it writes.
+static SUMMARIZING: Mutex<()> = Mutex::new(());
+
+/// Summarizes one note file with the chosen model and puts the summary in it: summary,
+/// sections of the format, decisions with their moment, tasks and diagram, plus an
+/// `.excalidraw` copy of the diagram next to it. What the person wrote stays.
+fn summarize_file(path: &Path, provider: &str, ollama_model: &str, ask: &summary::Ask) -> Result<(), String> {
+    let _busy = SUMMARIZING.try_lock().map_err(|_| "Another summary is being written. Wait for it to finish.".to_string())?;
+    let p = crate::library::parse(&std::fs::read_to_string(path).map_err(|e| e.to_string())?);
+    if p.lines.is_empty() {
+        return Err("Nothing was transcribed, so there is nothing to summarize.".into());
+    }
+    let prompt = summary::prompt(&p.title, &p.date, &p.attendees, &p.lines);
+    let (mut sum, by) = match provider {
+        "ollama" => (summary::ollama(ollama_model, ask, &prompt)?, format!("ollama/{ollama_model}")),
+        "claude" => {
+            let key = claude_key_entry()?.get_password().map_err(|_| "Paste a Claude API key in the settings first.".to_string())?;
+            (summary::claude(&key, ask, &prompt)?, "claude/claude-opus-5-5".to_string())
+        }
+        _ => return Err("Choose a summary model in the settings.".into()),
+    };
+    summary::order_sections(&mut sum, ask.format);
+    summary::keep_moments(&mut sum, &p.lines.iter().map(|l| l.0).collect::<Vec<_>>());
+    let drawing = summary::excalidraw(&sum.diagrama).map(|file| (format!("{}.excalidraw", stem(path)), file));
+    if let Some((name, file)) = &drawing {
+        std::fs::write(path.with_file_name(name), file).map_err(|e| e.to_string())?;
+    }
+    let block = notes::summary_block(&Summarized { summary: &sum, by: &by, drawing: drawing.as_ref().map(|d| d.0.as_str()) });
+    // Read the note again: the person may have edited it while the model was writing.
+    let current = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+    std::fs::write(path, crate::library::replace_summary(&current, &block, &by, ask.format.id())).map_err(|e| e.to_string())
+}
+
+/// Summarizes the note just recorded, in the general format.
 #[tauri::command]
 pub async fn summarize_last_note(
+    app: AppHandle,
     provider: String,
     ollama_model: String,
     rec: tauri::State<'_, Arc<Recorder>>,
 ) -> Result<(), String> {
-    let last = rec.last.lock().unwrap().clone().ok_or("No note to summarize.")?;
-    if last.lines.is_empty() {
-        return Err("Nothing was transcribed, so there is nothing to summarize.".into());
-    }
-    let rec = Arc::clone(&rec);
-    tauri::async_runtime::spawn_blocking(move || {
-        let m = &last.meeting;
-        let prompt = summary::prompt(&m.title, &m.date, &m.attendees, &last.lines);
-        let (sum, by) = match provider.as_str() {
-            "ollama" => (summary::ollama(&ollama_model, &prompt)?, format!("ollama/{ollama_model}")),
-            "claude" => {
-                let key = claude_key_entry()?.get_password().map_err(|_| "Paste a Claude API key in the settings first.".to_string())?;
-                (summary::claude(&key, &prompt)?, "claude/claude-opus-5-5".to_string())
-            }
-            _ => return Err("Choose a summary model in the settings.".into()),
-        };
-        // The person may have edited the note meanwhile: never overwrite their changes.
-        let current = std::fs::read_to_string(&last.path).unwrap_or_default();
-        let target = if current == last.written { last.path.clone() } else { last.path.with_file_name(format!("{}-resumo.md", stem(&last.path))) };
-        let drawing = summary::excalidraw(&sum.diagrama).map(|file| (format!("{}.excalidraw", stem(&target)), file));
-        if let Some((name, file)) = &drawing {
-            std::fs::write(target.with_file_name(name), file).map_err(|e| e.to_string())?;
-        }
-        let text = notes::render(
-            &last.meeting(),
-            &last.segments(),
-            Some(&Summarized { summary: &sum, by: &by, drawing: drawing.as_ref().map(|d| d.0.as_str()) }),
-        );
-        std::fs::write(&target, &text).map_err(|e| e.to_string())?;
-        if target == last.path {
-            if let Some(l) = rec.last.lock().unwrap().as_mut() {
-                l.written = text;
-            }
-        }
-        Ok(())
-    })
-    .await
-    .map_err(|e| e.to_string())?
+    let path = rec.last.lock().unwrap().as_ref().map(|l| l.path.clone()).ok_or("No note to summarize.")?;
+    tauri::async_runtime::spawn_blocking(move || summarize_file(&path, &provider, &ollama_model, &summary::Ask::default()))
+        .await
+        .map_err(|e| e.to_string())??;
+    let _ = app.emit("notes-changed", ());
+    Ok(())
+}
+
+// ---- Notes window ----
+
+/// The notes Desktchi wrote in the notes folder, newest first.
+#[tauri::command]
+pub async fn list_notes(app: AppHandle) -> Result<Vec<crate::library::NoteItem>, String> {
+    let dir = notes_dir(&app)?;
+    tauri::async_runtime::spawn_blocking(move || crate::library::list(&dir)).await.map_err(|e| e.to_string())
+}
+
+/// One note's Markdown, by file name. The webview shows it with textContent only.
+#[tauri::command]
+pub fn read_note(app: AppHandle, file: String) -> Result<String, String> {
+    std::fs::read_to_string(crate::library::resolve(&notes_dir(&app)?, &file)?).map_err(|e| e.to_string())
+}
+
+/// Opens one note in the app chosen in the settings.
+#[tauri::command]
+pub fn open_note(app: AppHandle, file: String, with: crate::open::OpenWith) -> Result<crate::open::OpenWith, String> {
+    crate::open::open_note(&crate::library::resolve(&notes_dir(&app)?, &file)?, with)
+}
+
+/// Writes the summary of one note again, in a format, a length or with the person's request.
+#[tauri::command]
+pub async fn summarize_note(app: AppHandle, file: String, provider: String, ollama_model: String, ask: summary::Ask) -> Result<(), String> {
+    let path = crate::library::resolve(&notes_dir(&app)?, &file)?;
+    tauri::async_runtime::spawn_blocking(move || summarize_file(&path, &provider, &ollama_model, &ask))
+        .await
+        .map_err(|e| e.to_string())??;
+    let _ = app.emit("notes-changed", ());
+    Ok(())
+}
+
+/// Shows the notes window, on one note when given.
+#[tauri::command]
+pub fn show_notes(app: AppHandle, file: Option<String>) -> Result<(), String> {
+    let win = app.get_webview_window("notes").ok_or("The notes window is missing.")?;
+    let _ = win.unminimize();
+    win.show().map_err(|e| e.to_string())?;
+    let _ = win.set_focus();
+    let _ = app.emit_to("notes", "notes-show", file.filter(|f| crate::library::safe_name(f)));
+    Ok(())
 }
 
 fn stem(path: &Path) -> String {

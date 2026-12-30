@@ -95,7 +95,17 @@ In **Summary, decisions, tasks and diagram**, choose who writes them after the m
 - **Ollama, on this computer**: needs the [Ollama](https://ollama.com) app and a model (`ollama pull llama3.1:8b`). Nothing leaves your computer.
 - **Claude API**: paste an API key, saved in your system keychain. The transcript is sent to Anthropic, which bills your account.
 
-The note then starts with the summary, decisions, tasks as checkboxes with `[[owner]]`, and a Mermaid diagram. An editable `.excalidraw` copy of the diagram goes next to the note; it opens in excalidraw.com and in the Excalidraw plugin for Obsidian. If you edit the note before the summary arrives, the summary goes to a separate `-resumo.md` file.
+The note then starts with the summary, decisions, tasks as checkboxes with `[[owner]]`, and a Mermaid diagram. An editable `.excalidraw` copy of the diagram goes next to the note; it opens in excalidraw.com and in the Excalidraw plugin for Obsidian. Decisions end with the moment they were said, like `(00:04:12)`, when the model points to a line of the transcript. The model's part sits between two invisible marks, so a new summary replaces only that part: what you write elsewhere in the note stays.
+
+### Notes window
+
+**See notes** in the settings, **See** after a recording, or **Meeting notes** in the tray icon menu open a window with your notes: the newest first, grouped by day, with search and **Record now**. For each note you can:
+
+- switch between the **Summary** and the full **Transcript**; click a decision's time to jump to that line;
+- **Improve** the summary in a format: General, 1:1, Daily, Client, Minutes or **PRD** (problem, goal, users, requirements, out of scope, success metrics, open questions), shorter or with more detail, or with a request in your words ("in English", "only Bruno's tasks");
+- **Copy summary** as Markdown, or open the note in the app you chose.
+
+The window shows the notes Desktchi wrote in the notes folder (`origem: desktchi`); other files there are left alone. Tasks are checked in the note itself, in Obsidian.
 
 ## Privacy
 

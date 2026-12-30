@@ -87,6 +87,12 @@ const commands = {
   has_claude_key: () => false,
   summarize_last_note: () => { throw 'the demo has no notes'; },
   notes_digest: () => [],
+  // The notes window is only in the app.
+  list_notes: () => [],
+  read_note: () => { throw 'the demo has no notes'; },
+  open_note: () => { throw 'the demo has no notes'; },
+  summarize_note: () => { throw 'the demo has no notes'; },
+  show_notes: () => { throw 'the notes window is only in the app'; },
   quit: () => {
     petFrame.hidden = settingsBox.hidden = true;
     petFrame.srcdoc = settingsFrame.srcdoc = '';
