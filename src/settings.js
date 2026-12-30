@@ -93,6 +93,7 @@ T.event.listen('settings-current', ({ payload }) => {
   f.pet.value = s.pet;
   f.language.value = s.language;
   f.summary.value = s.summary;
+  f.openWith.value = s.openWith;
   f.help.value = s.help;
   for (const k of ['workStart', 'workEnd']) if (document.activeElement !== f[k]) f[k].value = s[k];
   if (!editing) {
@@ -123,6 +124,7 @@ const saveSettings = () => T.event.emit('settings-save', {
   pet: form.elements.pet.value,
   language: form.elements.language.value,
   summary: form.elements.summary.value,
+  openWith: form.elements.openWith.value,
   ollamaModel: form.elements.ollamaModel.value.trim(),
   help: form.elements.help.value,
   myName: form.elements.myName.value.trim(),

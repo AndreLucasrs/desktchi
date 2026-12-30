@@ -2,6 +2,7 @@
 
 mod digest;
 mod notes;
+mod open;
 mod recording;
 mod summary;
 

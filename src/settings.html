@@ -158,6 +158,13 @@
               <button type="button" id="reset-notes-dir" class="link" data-t="s.default">Use the default</button>
             </span>
           </div>
+          <label class="field"><span data-t="s.openWith">Open notes in</span>
+            <select name="openWith">
+              <option value="obsidian" data-t="s.openWith.obsidian">Obsidian (the folder must be in a vault)</option>
+              <option value="vscode" data-t="s.openWith.vscode">VS Code</option>
+              <option value="default" data-t="s.openWith.default">The default app for .md files</option>
+            </select>
+          </label>
           <label class="field"><span data-t="s.summary">Summary, decisions, tasks and diagram</span>
             <select name="summary" aria-describedby="summary-help">
               <option value="off" data-t="s.summary.off">Off: transcript only</option>

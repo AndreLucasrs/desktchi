@@ -41,6 +41,7 @@ There is no bundler and no framework: the files in `src/` are served as they are
 | `src-tauri/src/recording.rs` | Meeting notes: microphone (cpal), local transcription (whisper-rs), model download; commands `model_status`, `download_model`, `start_recording`, `stop_recording`, `recording_status`, `open_last_note`, `get_notes_dir`, `choose_notes_dir`, `reset_notes_dir` |
 | `src-tauri/src/summary.rs` | Meeting summary by Ollama or the Claude API: fixed JSON schema, limits, Mermaid and `.excalidraw` built from the JSON; commands live in `recording.rs` (`summarize_last_note`, `set_claude_key`, `has_claude_key`) |
 | `src-tauri/src/digest.rs` | Reads titles, dates and open `- [ ]` tasks of the notes for `proactive.js` (command `notes_digest`) |
+| `src-tauri/src/open.rs` | Opens a note in Obsidian (`obsidian://`, only inside a vault), VS Code (`vscode://`) or the default app; the webview sends only the choice |
 | `src-tauri/src/notes.rs` | Note file name and Markdown text, with no I/O beyond checking the name is free |
 | `src-tauri/tauri.conf.json` | Windows, CSP and bundle |
 | `scripts/release.js` | Next version and release notes, tested in `tests/release.test.js` |

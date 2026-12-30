@@ -403,11 +403,12 @@ fn clock(seconds: u32) -> String {
     format!("{:02}:{:02}:{:02}", seconds / 3600, seconds / 60 % 60, seconds % 60)
 }
 
-/// Opens the last saved note in the system's default app. Takes no path from the webview.
+/// Opens the last saved note in the app chosen in the settings, and says which one opened it.
+/// Takes no path from the webview: only the choice.
 #[tauri::command]
-pub fn open_last_note(rec: tauri::State<Arc<Recorder>>) -> Result<(), String> {
+pub fn open_last_note(rec: tauri::State<Arc<Recorder>>, with: Option<crate::open::OpenWith>) -> Result<crate::open::OpenWith, String> {
     let path = rec.last.lock().unwrap().as_ref().map(|l| l.path.clone()).ok_or("No note saved yet.")?;
-    open_path(&path)
+    crate::open::open_note(&path, with.unwrap_or(crate::open::OpenWith::Default))
 }
 
 /// Titles, dates and open tasks of the newest notes, for the pet's help during the day.
@@ -497,22 +498,6 @@ pub async fn summarize_last_note(
 
 fn stem(path: &Path) -> String {
     path.file_stem().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default()
-}
-
-#[cfg(target_os = "macos")]
-fn open_path(path: &Path) -> Result<(), String> {
-    std::process::Command::new("open").arg(path).spawn().map(|_| ()).map_err(|e| e.to_string())
-}
-
-#[cfg(target_os = "windows")]
-fn open_path(path: &Path) -> Result<(), String> {
-    // explorer.exe opens a file with its default app without going through a shell.
-    std::process::Command::new("explorer").arg(path).spawn().map(|_| ()).map_err(|e| e.to_string())
-}
-
-#[cfg(not(any(target_os = "macos", target_os = "windows")))]
-fn open_path(_path: &Path) -> Result<(), String> {
-    Err("Opening notes is not supported on this system.".into())
 }
 
 fn set_tray(app: &AppHandle, recording: bool) {

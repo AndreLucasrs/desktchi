@@ -309,3 +309,13 @@ test('the record button takes a quick note with no meeting, and the stop button 
   await pet.send('pet-command', 'stop-recording'); // not recording: nothing to stop
   assert.equal(pet.invoked('stop_recording').length, 1);
 });
+
+test('opens the note where the person chose, and explains when Obsidian could not', async (t) => {
+  const pet = await openPet(t, { openWith: 'obsidian' });
+  await pet.send('pet-command', 'record-now');
+  await pet.send('pet-command', 'stop-recording');
+  await pet.choose('Open');
+  assert.deepEqual(pet.invoked('open_last_note'), [{ with: 'obsidian' }]);
+  // The fake Rust says nothing about which app opened it: as if the folder were not in a vault.
+  assert.match(pet.lines()[0], /not inside an Obsidian vault/);
+});

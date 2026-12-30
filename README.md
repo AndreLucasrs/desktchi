@@ -81,6 +81,8 @@ Desktchi can take notes of a meeting from your microphone. It is off until you t
 3. While it records, the pet shows a red dot. Click the pet to stop.
 4. The note goes to `Documents/Desktchi/reunioes/` (or the folder you choose in the settings), as Markdown with the date, start time, attendees and the transcript with times. Attendees are `[[links]]` and the note links to the day's note, so in [Obsidian](https://obsidian.md) meetings show up next to people in the graph; choose a folder inside your vault to use it.
 
+When the pet asks **Open?**, the note opens where you chose in **Open notes in**: Obsidian (the default; the notes folder must be inside a vault, or it opens in the default app), VS Code, or the default app for `.md` files.
+
 To record without a meeting, use **Record now** at the top of the settings; while it records, the button turns into **Stop and save** and shows the time. The note is called "Quick note".
 
 Tell everyone in the meeting before you record.

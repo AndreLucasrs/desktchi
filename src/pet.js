@@ -9,7 +9,8 @@ const CALENDAR_REFRESH_MS = 5 * 60_000;
 const NUMBERS = { maxHours: 5, breakMinutes: 10, hatchMinutes: 2, remindMinutes: 5 };
 const MODELS = ['base', 'small', 'medium'];
 const SUMMARIES = ['off', 'ollama', 'claude'];
-const DEFAULTS = { ...NUMBERS, notes: false, notesModel: 'small', keepAudio: false, summary: 'off', ollamaModel: 'llama3.1:8b', help: 'light', myName: '', ...WORK_DEFAULTS, pet: 'desktchi', language: 'auto' };
+const OPEN_WITH = ['obsidian', 'vscode', 'default'];
+const DEFAULTS = { ...NUMBERS, notes: false, notesModel: 'small', keepAudio: false, summary: 'off', ollamaModel: 'llama3.1:8b', openWith: 'obsidian', help: 'light', myName: '', ...WORK_DEFAULTS, pet: 'desktchi', language: 'auto' };
 const PETS = ['desktchi', 'caramelo'];
 const freshState = () => ({ createdAt: Date.now(), hatched: false, activeSeconds: 0, snoozeUntil: 0 });
 
@@ -130,6 +131,16 @@ async function startNotes(alert, always = false) {
   say(always ? tr('notes.startedAlways', { title: alert.title }) : tr('notes.started'), 8000);
 }
 
+// Opens the note where the person chose. Obsidian needs the notes folder inside a vault.
+async function openNote() {
+  try {
+    const used = await T.core.invoke('open_last_note', { with: settings.openWith });
+    if (settings.openWith === 'obsidian' && used !== 'obsidian') say(tr('notes.notInVault'), 10_000);
+  } catch (err) {
+    say(String(err), 8000);
+  }
+}
+
 async function stopNotes() {
   showRecording(false);
   say(tr('notes.finishing'), 0);
@@ -149,7 +160,7 @@ async function stopNotes() {
     } catch (err) {
       bubble.hidden = true;
       ask(tr('notes.noSummary', { error: err }), [
-        [tr('notes.open'), () => T.core.invoke('open_last_note').catch((e) => say(String(e), 8000))],
+        [tr('notes.open'), openNote],
         [tr('ok'), () => {}],
       ], 30_000);
       return;
@@ -157,7 +168,7 @@ async function stopNotes() {
     bubble.hidden = true;
   }
   ask(tr('notes.saved'), [
-    [tr('notes.open'), () => T.core.invoke('open_last_note').catch((err) => say(String(err), 8000))],
+    [tr('notes.open'), openNote],
     [tr('notes.notNow'), () => {}],
   ], 30_000);
 }
@@ -429,6 +440,7 @@ function setupEvents() {
     next.pet = PETS.includes(payload.pet) ? payload.pet : DEFAULTS.pet;
     next.language = LANGUAGES.includes(payload.language) ? payload.language : DEFAULTS.language;
     next.summary = SUMMARIES.includes(payload.summary) ? payload.summary : DEFAULTS.summary;
+    next.openWith = OPEN_WITH.includes(payload.openWith) ? payload.openWith : DEFAULTS.openWith;
     next.ollamaModel = /^[\w.:/-]{1,100}$/.test(payload.ollamaModel ?? '') ? payload.ollamaModel : DEFAULTS.ollamaModel;
     next.help = HELP_LEVELS.includes(payload.help) ? payload.help : DEFAULTS.help;
     next.myName = String(payload.myName ?? '').trim().slice(0, 80);
