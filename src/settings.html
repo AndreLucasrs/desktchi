@@ -189,6 +189,30 @@
 
       <details name="section">
         <summary>
+          <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/></svg></span>
+          <b data-t="s.connTitle">Connections and search</b><small id="sum-conn"></small>
+        </summary>
+        <div class="body">
+          <label class="field"><span data-t="s.embedModel">Search by meaning (Ollama embeddings model)</span>
+            <input name="embedModel" type="text" spellcheck="false" autocomplete="off" placeholder="nomic-embed-text" aria-describedby="embed-help">
+            <small id="embed-help" data-t="s.embedHelp">Empty: search by words. With a model (ollama pull nomic-embed-text), “what did we say about X?” finds it by meaning, on this computer.</small>
+          </label>
+          <p class="field"><span data-t="s.tokens">Tokens to read links in Improve</span>
+            <small data-t="s.tokensHelp">Saved in your system keychain, never shown again. Read-only access is enough. A link without a token is read by the coding agent, if you choose one.</small>
+          </p>
+          <div class="tokens">
+            <label class="field"><span>GitHub</span><span class="with-button"><input type="password" data-token="github" autocomplete="off" spellcheck="false" placeholder="github_pat_…"><button type="button" class="btn" data-save-token="github" data-t="s.saveToken">Save</button></span></label>
+            <label class="field"><span>GitLab (gitlab.com)</span><span class="with-button"><input type="password" data-token="gitlab" autocomplete="off" spellcheck="false" placeholder="glpat-…"><button type="button" class="btn" data-save-token="gitlab" data-t="s.saveToken">Save</button></span></label>
+            <label class="field"><span data-t="s.jiraToken">Jira (e-mail:token)</span><span class="with-button"><input type="password" data-token="jira" autocomplete="off" spellcheck="false" placeholder="ana@empresa.com:ATATT…"><button type="button" class="btn" data-save-token="jira" data-t="s.saveToken">Save</button></span></label>
+            <label class="field"><span>Azure DevOps (PAT)</span><span class="with-button"><input type="password" data-token="azure" autocomplete="off" spellcheck="false"><button type="button" class="btn" data-save-token="azure" data-t="s.saveToken">Save</button></span></label>
+            <label class="field"><span>Figma</span><span class="with-button"><input type="password" data-token="figma" autocomplete="off" spellcheck="false" placeholder="figd_…"><button type="button" class="btn" data-save-token="figma" data-t="s.saveToken">Save</button></span></label>
+          </div>
+          <p id="token-status" class="status-line" role="status"></p>
+        </div>
+      </details>
+
+      <details name="section">
+        <summary>
           <span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 3h4M11 3v6L5.5 18a2 2 0 0 0 1.7 3h9.6a2 2 0 0 0 1.7-3L13 9V3M8 15h8"/></svg></span>
           <b data-t="s.try">Try it</b><small data-t="s.sum.try">hatch, break, meeting alert</small>
         </summary>

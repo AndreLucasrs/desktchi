@@ -105,6 +105,15 @@ The note then starts with the summary, decisions, tasks as checkboxes with `[[ow
 - **Improve** the summary in a format: General, 1:1, Daily, Client, Minutes or **PRD** (problem, goal, users, requirements, out of scope, success metrics, open questions), shorter or with more detail, or with a request in your words ("in English", "only Bruno's tasks");
 - **Copy summary** as Markdown, or open the note in the app you chose.
 
+**Context for Improve.** Open **Context** to give the model more than this meeting:
+
+- **Other meetings:** the window suggests the ones with the same title or the same people; check the ones to include.
+- **Links:** Jira, Azure DevOps, GitHub, GitLab (gitlab.com) or Figma, one per line. Desktchi reads them with the read-only tokens you save in **Settings → Connections and search**, in your system keychain. A token only goes to its own service's address.
+- **Folder or repository:** its README goes in.
+- **Who writes it:** the model from the settings, or a coding agent installed on this computer (Claude Code, Codex or Gemini CLI). The agent reads the links and the whole folder with the connectors you already set up, always read-only, with a 10-minute limit, and must answer in the summary format. If the agent uses a cloud model, the transcript goes to that service.
+
+**Search.** Press Enter in the search box to look inside every note. With an Ollama embeddings model in **Settings → Connections and search** (`ollama pull nomic-embed-text`), it finds things by meaning, on this computer; otherwise by words.
+
 The window shows the notes Desktchi wrote in the notes folder (`origem: desktchi`); other files there are left alone. Tasks are checked in the note itself, in Obsidian.
 
 ## Privacy

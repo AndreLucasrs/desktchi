@@ -2,7 +2,7 @@
 // "Improve" to write the summary again in a format. The pet window owns the settings; this
 // window asks for them like the settings window does. Note text is untrusted: textContent only.
 import { resolveLang, locale, t } from './i18n.js';
-import { dayGroup, diagram, parseNote, summaryText } from './notedoc.js';
+import { dayGroup, diagram, parseNote, relatedNotes, summaryText } from './notedoc.js';
 
 const T = window.__TAURI__;
 const $ = (id) => document.getElementById(id);
@@ -16,6 +16,9 @@ let current = null; // { file, note }
 let format = 'general';
 let length = 'normal';
 let busy = false;
+let agents = [];
+let folder = null; // { id, name } from choose_context_folder
+const chosen = new Set(); // related notes marked for Improve
 
 const el = (tag, props = {}, ...children) => {
   const e = document.createElement(tag);
@@ -32,6 +35,7 @@ function applyText() {
   $('request').placeholder = tr('n.request');
   $('open').textContent = tr(`n.open.${settings.openWith}`);
   showRecording(recording);
+  renderWriters();
   renderList();
   if (current) renderNote();
 }
@@ -44,6 +48,7 @@ T.event.listen('settings-current', ({ payload }) => {
   lang = s.lang;
   pet = s.pet;
   if (changed) applyText();
+  else renderWriters();
 });
 
 // ---- List ----
@@ -72,6 +77,38 @@ function renderList() {
   empty.textContent = tr(notes.length ? 'n.noMatch' : 'n.empty');
 }
 $('search').addEventListener('input', renderList);
+$('search').addEventListener('keydown', (e) => { if (e.key === 'Enter') deepSearch(); });
+
+// "What did we say about X?": inside every note, by meaning when an embeddings model is set.
+async function deepSearch() {
+  const query = $('search').value.trim();
+  if (!query) return;
+  const list = $('results-list');
+  list.replaceChildren(el('li', { className: 'muted', textContent: tr('n.searching') }));
+  $('results').hidden = false;
+  $('list').hidden = true;
+  let hits = [];
+  try {
+    hits = await T.core.invoke('search_notes', { query, embedModel: settings.embedModel ?? '' });
+  } catch (err) {
+    list.replaceChildren(el('li', { className: 'muted', textContent: String(err) }));
+    return;
+  }
+  list.replaceChildren();
+  if (!hits.length) list.append(el('li', { className: 'muted', textContent: tr('n.noHits') }));
+  for (const h of hits) {
+    const b = el('button', { type: 'button' }, el('b', { textContent: `${h.title} · ${shortDate(h.date)}` }), el('span', { textContent: h.text }));
+    b.addEventListener('click', async () => {
+      await openNote(h.file);
+      if (h.at !== null) jumpTo(h.at);
+    });
+    list.append(el('li', {}, b));
+  }
+}
+$('close-results').addEventListener('click', () => {
+  $('results').hidden = true;
+  $('list').hidden = false;
+});
 
 const shortDate = (ymd) => {
   const [y, m, d] = ymd.split('-').map(Number);
@@ -98,6 +135,8 @@ async function openNote(file) {
     format = current.note.props.resumo_formato ?? 'general';
     length = 'normal';
     $('request').value = '';
+    $('links').value = '';
+    chosen.clear();
     setStatus('');
     selectTab('summary', false);
   }
@@ -122,7 +161,70 @@ function renderNote() {
   document.querySelectorAll('[data-format]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.format === format)));
   document.querySelectorAll('[data-format]').forEach((b) => { b.tabIndex = b.dataset.format === format ? 0 : -1; });
   document.querySelectorAll('[data-length]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.length === length)));
+  renderRelated();
 }
+
+// ---- Context: other meetings, links, a folder, and who writes ----
+function renderRelated() {
+  const box = $('related');
+  box.replaceChildren();
+  const item = notes.find((n) => n.file === current.file) ?? { file: current.file, title: current.note.title, attendees: current.note.props.participantes };
+  const suggested = relatedNotes(item, notes, settings.myName ?? '');
+  // Notes picked from a search stay listed even when not suggested.
+  const extra = notes.filter((n) => chosen.has(n.file) && !suggested.includes(n));
+  for (const n of [...suggested, ...extra]) {
+    const box2 = el('input', { type: 'checkbox', checked: chosen.has(n.file) });
+    box2.addEventListener('change', () => { if (box2.checked) chosen.add(n.file); else chosen.delete(n.file); contextSummary(); });
+    box.append(el('label', {}, box2, el('span', { textContent: n.title }), el('small', { textContent: shortDate(n.date) })));
+  }
+  if (!box.children.length) box.append(el('small', { className: 'muted', textContent: tr('n.noRelated') }));
+  contextSummary();
+}
+
+function contextSummary() {
+  const links = $('links').value.split('\n').filter((l) => l.trim()).length;
+  const parts = [];
+  if (chosen.size) parts.push(tr('n.ctxMeetings', { n: chosen.size }));
+  if (links) parts.push(tr('n.ctxLinks', { n: links }));
+  if (folder) parts.push(folder.name);
+  if ($('writer').value.startsWith('agent:')) parts.push($('writer').selectedOptions[0]?.textContent ?? '');
+  $('context-sum').textContent = parts.join(' · ');
+}
+$('links').addEventListener('input', contextSummary);
+
+function renderWriters() {
+  const sel = $('writer');
+  const keep = sel.value;
+  sel.replaceChildren();
+  const base = settings.summary === 'ollama' ? `Ollama · ${settings.ollamaModel}` : settings.summary === 'claude' ? 'Claude API' : tr('n.noWriter');
+  sel.append(el('option', { value: '', textContent: tr('n.writerSettings', { name: base }) }));
+  for (const a of agents) sel.append(el('option', { value: `agent:${a.id}`, textContent: tr('n.writerAgent', { name: a.name }) }));
+  sel.value = [...sel.options].some((o) => o.value === keep) ? keep : '';
+  showWriterHelp();
+}
+function showWriterHelp() {
+  $('writer-help').textContent = tr($('writer').value ? 'n.agentHelp' : 'n.settingsHelp');
+  contextSummary();
+}
+$('writer').addEventListener('change', showWriterHelp);
+
+$('choose-folder').addEventListener('click', async () => {
+  try {
+    const picked = await T.core.invoke('choose_context_folder');
+    if (picked) folder = picked;
+  } catch (err) {
+    setStatus(String(err), true);
+  }
+  $('folder-name').textContent = folder?.name ?? '';
+  $('clear-folder').hidden = !folder;
+  contextSummary();
+});
+$('clear-folder').addEventListener('click', () => {
+  folder = null;
+  $('folder-name').textContent = '';
+  $('clear-folder').hidden = true;
+  contextSummary();
+});
 
 function renderSummary(note) {
   const box = $('summary');
@@ -273,25 +375,32 @@ document.querySelectorAll('[data-length]').forEach((b) => b.addEventListener('cl
 $('ask').addEventListener('submit', async (e) => {
   e.preventDefault();
   if (!current || busy) return;
-  if (settings.summary === 'off') {
+  const agent = $('writer').value.replace(/^agent:/, '');
+  if (settings.summary === 'off' && !agent) {
     setStatus(tr('n.noProvider'), true);
     return;
   }
-  const by = settings.summary === 'ollama' ? `Ollama · ${settings.ollamaModel}` : 'Claude';
+  const by = agent ? $('writer').selectedOptions[0].textContent : settings.summary === 'ollama' ? `Ollama · ${settings.ollamaModel}` : 'Claude';
   busy = true;
   $('improve').disabled = true;
   $('ask').setAttribute('aria-busy', 'true');
   setStatus(tr('n.working', { by }));
   try {
-    await T.core.invoke('summarize_note', {
+    const skipped = await T.core.invoke('summarize_note', {
       file: current.file,
       provider: settings.summary,
       ollamaModel: settings.ollamaModel,
       ask: { format, length, request: $('request').value.trim() },
+      context: {
+        related: [...chosen],
+        links: $('links').value.split('\n').map((l) => l.trim()).filter(Boolean),
+        folder: folder?.id ?? null,
+        agent: agent || null,
+      },
     });
     await openNote(current.file);
     selectTab('summary', false);
-    setStatus(tr('n.improved'));
+    setStatus(skipped.length ? `${tr('n.improved')} ${skipped.join(' ')}` : tr('n.improved'));
   } catch (err) {
     setStatus(String(err), true);
   } finally {
@@ -333,3 +442,4 @@ applyText();
 T.core.invoke('recording_status').then((s) => showRecording(Boolean(s?.recording))).catch(() => {});
 T.event.emit('settings-request');
 loadList();
+T.core.invoke('list_agents').then((a) => { agents = a; renderWriters(); }).catch(() => {});

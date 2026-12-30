@@ -10,7 +10,7 @@ const NUMBERS = { maxHours: 5, breakMinutes: 10, hatchMinutes: 2, remindMinutes:
 const MODELS = ['base', 'small', 'medium'];
 const SUMMARIES = ['off', 'ollama', 'claude'];
 const OPEN_WITH = ['obsidian', 'vscode', 'default'];
-const DEFAULTS = { ...NUMBERS, notes: false, notesModel: 'small', keepAudio: false, summary: 'off', ollamaModel: 'llama3.1:8b', openWith: 'obsidian', help: 'light', myName: '', ...WORK_DEFAULTS, pet: 'desktchi', language: 'auto' };
+const DEFAULTS = { ...NUMBERS, notes: false, notesModel: 'small', keepAudio: false, summary: 'off', ollamaModel: 'llama3.1:8b', openWith: 'obsidian', embedModel: '', help: 'light', myName: '', ...WORK_DEFAULTS, pet: 'desktchi', language: 'auto' };
 const PETS = ['desktchi', 'caramelo'];
 const freshState = () => ({ createdAt: Date.now(), hatched: false, activeSeconds: 0, snoozeUntil: 0 });
 
@@ -445,6 +445,7 @@ function setupEvents() {
     next.language = LANGUAGES.includes(payload.language) ? payload.language : DEFAULTS.language;
     next.summary = SUMMARIES.includes(payload.summary) ? payload.summary : DEFAULTS.summary;
     next.openWith = OPEN_WITH.includes(payload.openWith) ? payload.openWith : DEFAULTS.openWith;
+    next.embedModel = /^[\w.:/-]{0,100}$/.test(payload.embedModel ?? '') ? payload.embedModel ?? '' : DEFAULTS.embedModel;
     next.ollamaModel = /^[\w.:/-]{1,100}$/.test(payload.ollamaModel ?? '') ? payload.ollamaModel : DEFAULTS.ollamaModel;
     next.help = HELP_LEVELS.includes(payload.help) ? payload.help : DEFAULTS.help;
     next.myName = String(payload.myName ?? '').trim().slice(0, 80);

@@ -173,6 +173,7 @@ small, .field small { color: var(--muted); font-weight: 400; font-size: 11.5px; 
 .stack { display: grid; justify-items: end; gap: 2px; }
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 .with-button { display: flex; gap: 6px; }
+.tokens { display: grid; gap: 8px; }
 .status-line { margin-top: -6px; color: var(--muted); font-size: 11.5px; }
 .error { color: var(--danger); font-size: 12px; overflow-wrap: anywhere; }
 

@@ -93,6 +93,11 @@ const commands = {
   open_note: () => { throw 'the demo has no notes'; },
   summarize_note: () => { throw 'the demo has no notes'; },
   show_notes: () => { throw 'the notes window is only in the app'; },
+  list_agents: () => [],
+  token_status: () => [],
+  set_token: () => { throw 'the demo does not take tokens, use the app'; },
+  search_notes: () => [],
+  choose_context_folder: () => null,
   quit: () => {
     petFrame.hidden = settingsBox.hidden = true;
     petFrame.srcdoc = settingsFrame.srcdoc = '';

@@ -101,3 +101,16 @@ test('groups notes by day', () => {
   const now = new Date(2027, 0, 15, 10);
   assert.deepEqual(['2027-01-15', '2027-01-14', '2027-01-10', '2026-12-01'].map((d) => dayGroup(d, now)), ['today', 'yesterday', 'week', 'older']);
 });
+
+test('suggests meetings with the same title or the same people', async () => {
+  const { relatedNotes } = await import('../src/notedoc.js');
+  const cur = { file: 'c.md', title: 'Daily', attendees: ['Ana', 'André'] };
+  const notes = [
+    cur,
+    { file: 'a.md', title: 'Daily', date: '2027-01-10', attendees: [] },
+    { file: 'b.md', title: 'Revisão', date: '2027-01-12', attendees: ['ana'] },
+    { file: 'd.md', title: 'Outra', date: '2027-01-13', attendees: ['André'] },
+    { file: 'e.md', title: 'Daily', date: '2027-01-11', attendees: [] },
+  ];
+  assert.deepEqual(relatedNotes(cur, notes, 'André').map((n) => n.file), ['e.md', 'a.md', 'b.md']);
+});

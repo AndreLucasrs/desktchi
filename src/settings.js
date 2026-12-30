@@ -72,6 +72,8 @@ function showSummaries() {
     : calendarLinked ? tr('s.sum.calendar', { n: f.remindMinutes.value }) : tr('s.sum.noCalendar');
   $('sum-help').textContent = `${tr(`s.sum.help.${f.help.value}`)} · ${tr('s.sum.hours', { start: f.workStart.value, end: f.workEnd.value })}`;
   const model = f.notesModel.value[0].toUpperCase() + f.notesModel.value.slice(1);
+  const saved = tokens.length ? tokens.join(', ') : tr('s.noTokens');
+  $('sum-conn').textContent = `${f.embedModel.value.trim() ? tr('s.sum.meaning') : tr('s.sum.words')} · ${saved}`;
   $('sum-notes').textContent = tr(f.notes.checked ? 's.sum.notesOn' : 's.sum.notesOff', { model });
 }
 
@@ -94,6 +96,7 @@ T.event.listen('settings-current', ({ payload }) => {
   f.language.value = s.language;
   f.summary.value = s.summary;
   f.openWith.value = s.openWith;
+  if (!editing) f.embedModel.value = s.embedModel ?? '';
   f.help.value = s.help;
   for (const k of ['workStart', 'workEnd']) if (document.activeElement !== f[k]) f[k].value = s[k];
   if (!editing) {
@@ -125,6 +128,7 @@ const saveSettings = () => T.event.emit('settings-save', {
   language: form.elements.language.value,
   summary: form.elements.summary.value,
   openWith: form.elements.openWith.value,
+  embedModel: form.elements.embedModel.value.trim(),
   ollamaModel: form.elements.ollamaModel.value.trim(),
   help: form.elements.help.value,
   myName: form.elements.myName.value.trim(),
@@ -143,7 +147,7 @@ function flash(text) {
   }, 2000);
 }
 
-const SECRET = new Set(['icsUrl', 'claudeKey']);
+const SECRET = new Set(['icsUrl', 'claudeKey', '']);
 form.addEventListener('change', async (e) => {
   if (SECRET.has(e.target.name)) return;
   editing = false;
@@ -241,6 +245,28 @@ async function saveKey() {
 $('save-key').addEventListener('click', saveKey);
 form.elements.claudeKey.addEventListener('keydown', (e) => { if (e.key === 'Enter') saveKey(); });
 
+// ---- Tokens for links in Improve: only in the keychain, never read back ----
+let tokens = [];
+async function showTokens() {
+  tokens = (await T.core.invoke('token_status').catch(() => [])) ?? [];
+  $('token-status').textContent = tokens.length ? tr('s.tokensSaved', { list: tokens.join(', ') }) : tr('s.noTokens');
+  showSummaries();
+}
+document.querySelectorAll('[data-save-token]').forEach((b) => b.addEventListener('click', async () => {
+  const input = document.querySelector(`[data-token="${b.dataset.saveToken}"]`);
+  try {
+    await T.core.invoke('set_token', { service: b.dataset.saveToken, token: input.value.trim() });
+  } catch (err) {
+    $('token-status').textContent = String(err);
+    input.focus();
+    return;
+  }
+  input.value = '';
+  flash(tr('s.saved'));
+  showTokens();
+}));
+showTokens();
+
 // ---- Transcription model ----
 const modelStatus = $('model-status');
 const downloadBtn = $('download-model');
@@ -334,6 +360,7 @@ win.onCloseRequested((e) => {
   editing = false;
   icsInput.value = '';
   form.elements.claudeKey.value = '';
+  document.querySelectorAll('[data-token]').forEach((i) => { i.value = ''; });
   showIcsError('');
   win.hide();
 });

@@ -130,3 +130,17 @@ export function dayGroup(ymd, now = new Date()) {
   if (diff < 7) return 'week';
   return 'older';
 }
+
+// Meetings to suggest as context for Improve: the same title first, then the most people in
+// common, newest first. `me` (the person's own name) does not count as someone in common.
+export function relatedNotes(current, notes, me = '', max = 6) {
+  const norm = (s) => s.trim().toLowerCase();
+  const people = new Set(current.attendees.map(norm).filter((p) => p && p !== norm(me)));
+  return notes
+    .filter((n) => n.file !== current.file)
+    .map((n) => ({ n, same: norm(n.title) === norm(current.title), shared: n.attendees.filter((p) => people.has(norm(p))).length }))
+    .filter((x) => x.same || x.shared > 0)
+    .sort((a, b) => b.same - a.same || b.shared - a.shared || b.n.date.localeCompare(a.n.date))
+    .slice(0, max)
+    .map((x) => x.n);
+}

@@ -45,6 +45,9 @@ There is no bundler and no framework: the files in `src/` are served as they are
 | `src-tauri/src/digest.rs` | Reads titles, dates and open `- [ ]` tasks of the notes for `proactive.js` (command `notes_digest`) |
 | `src-tauri/src/open.rs` | Opens a note in Obsidian (`obsidian://`, only inside a vault), VS Code (`vscode://`) or the default app; the webview sends only the choice |
 | `src-tauri/src/library.rs` | Notes window: lists Desktchi's notes, reads one by plain file name (`resolve`), puts a new summary between the marks (`replace_summary`); commands live in `recording.rs` (`list_notes`, `read_note`, `open_note`, `summarize_note`, `show_notes`) |
+| `src-tauri/src/context.rs` | Context tier 1: other meetings for Improve, search by words or by meaning (Ollama embeddings, index cached in `busca.json` in the app data folder) |
+| `src-tauri/src/refs.rs` | Context tier 3: reads Jira, Azure DevOps, GitHub, GitLab and Figma links with keychain tokens |
+| `src-tauri/src/agents.rs` | Context tier 2: finds Claude Code, Codex and Gemini CLI and runs one read-only to write the summary |
 | `src-tauri/src/notes.rs` | Note file name and Markdown text, with no I/O beyond checking the name is free |
 | `src-tauri/tauri.conf.json` | Windows, CSP and bundle |
 | `scripts/release.js` | Next version and release notes, tested in `tests/release.test.js` |
@@ -68,6 +71,9 @@ There is no bundler and no framework: the files in `src/` are served as they are
 - **The Claude API key is a secret, like the calendar link:** only in the credential store, never sent back to the webview or put in error messages.
 - **Notes are asked for by file name**, never by path: `library::resolve` takes a plain `.md` name in the notes folder. A new summary replaces only what is between `<!-- desktchi:resumo -->` and `<!-- /desktchi:resumo -->`.
 - **A summary format is a list of section titles** in `summary::Format::sections`; the answer's schema requires one field per title, which small local models need.
+- **Service tokens are secrets, like the calendar link:** one keychain entry per service (`token-github`…), never sent back to the webview. A token goes only to the API host `refs::request` builds from the parsed link; a new service needs a `parse` test with links that must be refused.
+- **Coding agents run read-only, always:** Claude Code in plan mode with the write tools denied, Codex with `--sandbox read-only`, Gemini without automatic approval. The transcript is someone else's speech; never add a flag that lets an agent change files, run commands or approve its own tools. Their answer is used only as the summary JSON.
+- **Folders for context are picked in a Rust dialog** (`choose_context_folder`); the webview only knows their number.
 - **Models answer only JSON.** Never let a model write Markdown, Mermaid or Excalidraw directly: `summary.rs` builds them from the parsed, limited JSON, and the transcript is untrusted text in the prompt.
 - **The CSP allows only local files.** No CDN, inline scripts or inline styles.
 - **A new Tauri window API** may need a permission in `src-tauri/capabilities/`: `pet.json` or `settings.json`, by window.

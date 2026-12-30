@@ -1,9 +1,12 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod agents;
+mod context;
 mod digest;
 mod library;
 mod notes;
 mod open;
+mod refs;
 mod recording;
 mod summary;
 
@@ -170,6 +173,7 @@ fn main() {
         .setup(|app| Ok(setup_tray(app)?))
         .manage(Arc::new(recording::Recorder::default()))
         .manage(Arc::new(recording::Download::default()))
+        .manage(Arc::new(recording::ContextFolders::default()))
         .invoke_handler(tauri::generate_handler![
             idle_seconds,
             set_ics_url,
@@ -193,6 +197,11 @@ fn main() {
             recording::open_note,
             recording::summarize_note,
             recording::show_notes,
+            recording::choose_context_folder,
+            recording::list_agents,
+            recording::token_status,
+            recording::set_token,
+            recording::search_notes,
         ])
         .run(tauri::generate_context!())
         .expect("error while running the app");

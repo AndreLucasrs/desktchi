@@ -449,23 +449,51 @@ pub fn has_claude_key() -> bool {
 /// One summary at a time: a local model uses most of the computer while it writes.
 static SUMMARIZING: Mutex<()> = Mutex::new(());
 
+/// What Improve adds to a note's own transcript: other meetings, links read with a saved
+/// token, and a folder. Read before the model runs, never by the model itself.
+#[derive(Default)]
+struct Extra {
+    context: String,
+    /// Links no token could read: an agent reads them with its own connectors.
+    links_for_agent: Vec<String>,
+    folder: Option<PathBuf>,
+    agent: Option<crate::agents::Agent>,
+}
+
 /// Summarizes one note file with the chosen model and puts the summary in it: summary,
 /// sections of the format, decisions with their moment, tasks and diagram, plus an
 /// `.excalidraw` copy of the diagram next to it. What the person wrote stays.
-fn summarize_file(path: &Path, provider: &str, ollama_model: &str, ask: &summary::Ask) -> Result<(), String> {
+fn summarize_file(path: &Path, provider: &str, ollama_model: &str, ask: &summary::Ask, extra: &Extra) -> Result<(), String> {
     let _busy = SUMMARIZING.try_lock().map_err(|_| "Another summary is being written. Wait for it to finish.".to_string())?;
     let p = crate::library::parse(&std::fs::read_to_string(path).map_err(|e| e.to_string())?);
     if p.lines.is_empty() {
         return Err("Nothing was transcribed, so there is nothing to summarize.".into());
     }
-    let prompt = summary::prompt(&p.title, &p.date, &p.attendees, &p.lines);
-    let (mut sum, by) = match provider {
-        "ollama" => (summary::ollama(ollama_model, ask, &prompt)?, format!("ollama/{ollama_model}")),
-        "claude" => {
-            let key = claude_key_entry()?.get_password().map_err(|_| "Paste a Claude API key in the settings first.".to_string())?;
-            (summary::claude(&key, ask, &prompt)?, "claude/claude-opus-5-5".to_string())
+    let prompt = summary::prompt(&p.title, &p.date, &p.attendees, &p.lines) + &extra.context;
+    let (mut sum, by) = if let Some(agent) = extra.agent {
+        let mut full = format!("{}\n\n{prompt}", summary::system(ask));
+        if !extra.links_for_agent.is_empty() {
+            full.push_str("\n\nLinks para consultar com as ferramentas de leitura que você tem (Jira, Azure DevOps, GitHub, GitLab, Figma). Só leia; não mude nada:\n");
+            for l in &extra.links_for_agent {
+                full.push_str(&format!("- {}\n", notes::one_line(l)));
+            }
         }
-        _ => return Err("Choose a summary model in the settings.".into()),
+        full.push_str("\n\nResponda só com o objeto JSON do resumo, sem texto antes ou depois.");
+        let dir = match &extra.folder {
+            Some(f) => f.clone(),
+            None => std::env::temp_dir(),
+        };
+        let json = crate::agents::run(agent, &dir, &full, &summary::schema(ask.format))?;
+        (summary::parse_summary(&json)?, format!("agente/{}", agent.id()))
+    } else {
+        match provider {
+            "ollama" => (summary::ollama(ollama_model, ask, &prompt)?, format!("ollama/{ollama_model}")),
+            "claude" => {
+                let key = claude_key_entry()?.get_password().map_err(|_| "Paste a Claude API key in the settings first.".to_string())?;
+                (summary::claude(&key, ask, &prompt)?, "claude/claude-opus-5-5".to_string())
+            }
+            _ => return Err("Choose a summary model in the settings.".into()),
+        }
     };
     summary::order_sections(&mut sum, ask.format);
     summary::keep_moments(&mut sum, &p.lines.iter().map(|l| l.0).collect::<Vec<_>>());
@@ -488,7 +516,7 @@ pub async fn summarize_last_note(
     rec: tauri::State<'_, Arc<Recorder>>,
 ) -> Result<(), String> {
     let path = rec.last.lock().unwrap().as_ref().map(|l| l.path.clone()).ok_or("No note to summarize.")?;
-    tauri::async_runtime::spawn_blocking(move || summarize_file(&path, &provider, &ollama_model, &summary::Ask::default()))
+    tauri::async_runtime::spawn_blocking(move || summarize_file(&path, &provider, &ollama_model, &summary::Ask::default(), &Extra::default()))
         .await
         .map_err(|e| e.to_string())??;
     let _ = app.emit("notes-changed", ());
@@ -516,15 +544,138 @@ pub fn open_note(app: AppHandle, file: String, with: crate::open::OpenWith) -> R
     crate::open::open_note(&crate::library::resolve(&notes_dir(&app)?, &file)?, with)
 }
 
-/// Writes the summary of one note again, in a format, a length or with the person's request.
+/// What the person added in Improve. Folders come as the number `choose_context_folder` gave.
+#[derive(Deserialize, Default)]
+pub struct ContextAsk {
+    #[serde(default)]
+    related: Vec<String>,
+    #[serde(default)]
+    links: Vec<String>,
+    #[serde(default)]
+    folder: Option<usize>,
+    #[serde(default)]
+    agent: Option<String>,
+}
+
+/// Folders the person picked in a system dialog for Improve; the webview only knows their number.
+#[derive(Default)]
+pub struct ContextFolders(Mutex<Vec<PathBuf>>);
+
+#[derive(Serialize)]
+pub struct PickedFolder {
+    id: usize,
+    name: String,
+}
+
 #[tauri::command]
-pub async fn summarize_note(app: AppHandle, file: String, provider: String, ollama_model: String, ask: summary::Ask) -> Result<(), String> {
-    let path = crate::library::resolve(&notes_dir(&app)?, &file)?;
-    tauri::async_runtime::spawn_blocking(move || summarize_file(&path, &provider, &ollama_model, &ask))
+pub async fn choose_context_folder(app: AppHandle, folders: tauri::State<'_, Arc<ContextFolders>>) -> Result<Option<PickedFolder>, String> {
+    let picked = tauri::async_runtime::spawn_blocking({
+        let app = app.clone();
+        move || app.dialog().file().set_title("Folder or repository to read").blocking_pick_folder()
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    let Some(folder) = picked else { return Ok(None) };
+    let folder = folder.into_path().map_err(|e| e.to_string())?;
+    let name = folder.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let mut list = folders.0.lock().unwrap();
+    list.push(folder);
+    Ok(Some(PickedFolder { id: list.len() - 1, name }))
+}
+
+/// The coding agents installed on this computer that can write a summary.
+#[tauri::command]
+pub fn list_agents() -> Vec<crate::agents::Found> {
+    crate::agents::detect()
+}
+
+/// Which services have a token saved (never the tokens).
+#[tauri::command]
+pub fn token_status() -> Vec<String> {
+    crate::refs::Service::ALL.into_iter().filter(|s| crate::refs::token(*s).is_some()).map(|s| s.id().to_string()).collect()
+}
+
+/// Saves or, when empty, removes a service token in the keychain.
+#[tauri::command]
+pub fn set_token(service: String, token: String) -> Result<(), String> {
+    crate::refs::set_token(crate::refs::Service::from_id(&service).ok_or("Unknown service.")?, &token)
+}
+
+/// Search in all notes: by meaning when an embeddings model is set, by words otherwise.
+#[tauri::command]
+pub async fn search_notes(app: AppHandle, query: String, embed_model: String) -> Result<Vec<crate::context::Hit>, String> {
+    let dir = notes_dir(&app)?;
+    let index = app.path().app_data_dir().map_err(|e| e.to_string())?.join("busca.json");
+    let query: String = notes::one_line(&query).chars().take(300).collect();
+    tauri::async_runtime::spawn_blocking(move || {
+        if embed_model.is_empty() {
+            Ok(crate::context::search_words(&dir, &query))
+        } else {
+            crate::context::search_meaning(&dir, &index, &embed_model, &query)
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+/// Writes the summary of one note again, in a format, a length or with the person's request,
+/// with other meetings, links and a folder as context. Returns notes about what was left out.
+#[tauri::command]
+pub async fn summarize_note(
+    app: AppHandle,
+    file: String,
+    provider: String,
+    ollama_model: String,
+    ask: summary::Ask,
+    context: Option<ContextAsk>,
+    folders: tauri::State<'_, Arc<ContextFolders>>,
+) -> Result<Vec<String>, String> {
+    let dir = notes_dir(&app)?;
+    let path = crate::library::resolve(&dir, &file)?;
+    let context = context.unwrap_or_default();
+    let folder = context.folder.and_then(|i| folders.0.lock().unwrap().get(i).cloned());
+    let agent = match context.agent.as_deref() {
+        Some(id) if !id.is_empty() => Some(crate::agents::Agent::from_id(id).ok_or("Unknown agent.")?),
+        _ => None,
+    };
+    let (extra, skipped) = tauri::async_runtime::spawn_blocking(move || {
+        let mut skipped = Vec::new();
+        let related = crate::context::related(&dir, &context.related, &file);
+        let mut references = Vec::new();
+        let mut for_agent = Vec::new();
+        for link in context.links.iter().map(|l| l.trim()).filter(|l| !l.is_empty()).take(crate::refs::MAX_REFS) {
+            let parsed = crate::refs::parse(link);
+            let token = parsed.as_ref().and_then(|p| crate::refs::token(p.service()));
+            match (parsed, token) {
+                (Some(p), Some(t)) => match crate::refs::fetch(&p, &t) {
+                    Ok(text) => references.push((link.to_string(), text)),
+                    Err(e) if agent.is_some() => {
+                        skipped.push(e);
+                        for_agent.push(link.to_string());
+                    }
+                    Err(e) => skipped.push(e),
+                },
+                _ if agent.is_some() => for_agent.push(link.to_string()),
+                (Some(p), None) => skipped.push(format!("{}: no token saved, link left out.", p.service().id())),
+                (None, _) => skipped.push(format!("Not a link Desktchi can read: {}", notes::one_line(link))),
+            }
+        }
+        // Without an agent, a folder adds its README.
+        if let (Some(f), None) = (&folder, agent) {
+            match ["README.md", "readme.md", "README"].iter().find_map(|n| std::fs::read_to_string(f.join(n)).ok()) {
+                Some(readme) => references.push((format!("{} (README)", f.file_name().unwrap_or_default().to_string_lossy()), readme.chars().take(8000).collect())),
+                None => skipped.push("The folder has no README to read; choose an agent to read the whole folder.".into()),
+            }
+        }
+        (Extra { context: crate::context::block(&related, &references), links_for_agent: for_agent, folder, agent }, skipped)
+    })
+    .await
+    .map_err(|e| e.to_string())?;
+    tauri::async_runtime::spawn_blocking(move || summarize_file(&path, &provider, &ollama_model, &ask, &extra))
         .await
         .map_err(|e| e.to_string())??;
     let _ = app.emit("notes-changed", ());
-    Ok(())
+    Ok(skipped)
 }
 
 /// Shows the notes window, on one note when given.

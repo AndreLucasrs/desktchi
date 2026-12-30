@@ -183,7 +183,7 @@ pub struct Edge {
     pub rotulo: String,
 }
 
-fn schema(format: Format) -> Value {
+pub fn schema(format: Format) -> Value {
     let text = json!({ "type": "string" });
     let mut v = base_schema();
     let titles = format.sections();
