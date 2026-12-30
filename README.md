@@ -49,10 +49,23 @@ The pet then warns you before each meeting and when it starts. It checks the cal
 
 Anyone with this link can read your calendar, so don't share it.
 
+## Meeting notes
+
+Desktchi can take notes of a meeting from your microphone. It is off until you turn it on in **Settings → Meeting notes**.
+
+1. Turn on **Offer to take notes before meetings**, choose a transcription model and save. The model downloads once (142 MB to 1.5 GB). **Small** is the default.
+2. When a meeting alert comes, the pet asks whether to take notes. For a repeating meeting you can answer **Always for this one**; it then records that meeting without asking, until you turn notes off.
+3. While it records, the pet shows a red dot. Click the pet to stop.
+4. The note goes to `Documents/Desktchi/reunioes/`, as Markdown with the date, start time, attendees and the transcript with times.
+
+Tell everyone in the meeting before you record.
+
 ## Privacy
 
 - Desktchi asks the system how long ago you last used the keyboard or mouse. It does not read what you type.
 - The calendar link is stored encrypted in the system credential store (macOS Keychain or Windows Credential Manager) and is only used to download your calendar.
+- Meeting notes are transcribed on your computer. Audio stays in memory and is dropped after the transcription, unless you choose to keep it. Only the model download uses the internet, from Hugging Face.
+- Notes keep attendee names from the calendar, never their e-mail addresses.
 
 ## Known limits
 
@@ -60,6 +73,8 @@ Anyone with this link can read your calendar, so don't share it.
 - The transparent area around the pet still catches clicks.
 - On macOS, a new version may ask once for keychain access, because the app is not signed.
 - macOS builds use Tauri's private API for transparency, so they can't go to the Mac App Store as is.
+- Meeting notes record only your microphone: in a call, the note has only your side. Nobody is told apart.
+- Notes are in Portuguese and always go to `Documents/Desktchi/reunioes/`.
 - Linux is not supported: idle time always reads as active, and Wayland blocks moving windows.
 
 ## Development

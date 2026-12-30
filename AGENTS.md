@@ -36,6 +36,8 @@ There is no bundler and no framework: the files in `src/` are served as they are
 | `src/ics.js` | `.ics` parser and recurrence, with no DOM or Tauri, tested in `tests/ics.test.js` |
 | `src/reminders.js` | Break and meeting alert rules, with no DOM or Tauri, tested in `tests/reminders.test.js` |
 | `src-tauri/src/main.rs` | Commands: `idle_seconds`, `set_ics_url`, `fetch_ics`, `quit`; tray icon menu |
+| `src-tauri/src/recording.rs` | Meeting notes: microphone (cpal), local transcription (whisper-rs), model download; commands `model_status`, `download_model`, `start_recording`, `stop_recording`, `recording_status`, `open_last_note` |
+| `src-tauri/src/notes.rs` | Note file name and Markdown text, with no I/O beyond checking the name is free |
 | `src-tauri/tauri.conf.json` | Windows, CSP and bundle |
 | `scripts/release.js` | Next version and release notes, tested in `tests/release.test.js` |
 
@@ -53,6 +55,7 @@ There is no bundler and no framework: the files in `src/` are served as they are
 
 - **The calendar link is a secret.** It lives only in the system credential store. Never write it to `localStorage`, logs or error messages, and never send it back to the webview. `ureq` errors include the URL, so keep the mapping in `fetch_ics`.
 - **Calendar text is untrusted.** Show it with `textContent`, never `innerHTML`.
+- **Meeting audio never leaves the computer** and is not written to disk unless the person chose to keep it. Meeting titles, names and speech are untrusted: `notes.rs` keeps them on one line, and the webview shows them with `textContent`. `open_last_note` takes no path from the webview.
 - **The CSP allows only local files.** No CDN, inline scripts or inline styles.
 - **A new Tauri window API** may need a permission in `src-tauri/capabilities/`: `pet.json` or `settings.json`, by window.
 - **System-specific Rust code** needs a version for Windows and one for macOS, behind `#[cfg(target_os)]`.

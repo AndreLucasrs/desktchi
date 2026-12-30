@@ -1,7 +1,9 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod notes;
+mod recording;
 
+use std::sync::Arc;
 use std::time::Duration;
 
 use tauri::{menu::{Menu, MenuItem}, tray::TrayIconBuilder, Manager};
@@ -135,7 +137,7 @@ fn show_settings(app: &tauri::AppHandle) {
 fn setup_tray(app: &tauri::App) -> tauri::Result<()> {
     let settings = MenuItem::with_id(app, "settings", "Settings", true, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit Desktchi", true, None::<&str>)?;
-    let mut tray = TrayIconBuilder::new()
+    let mut tray = TrayIconBuilder::with_id("main")
         .tooltip("Desktchi")
         .menu(&Menu::with_items(app, &[&settings, &quit])?)
         .on_menu_event(|app, event| match event.id().as_ref() {
@@ -156,7 +158,20 @@ fn main() {
         // opening the app again shows the settings of the one already running.
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_settings(app)))
         .setup(|app| Ok(setup_tray(app)?))
-        .invoke_handler(tauri::generate_handler![idle_seconds, set_ics_url, fetch_ics, quit])
+        .manage(Arc::new(recording::Recorder::default()))
+        .manage(Arc::new(recording::Download::default()))
+        .invoke_handler(tauri::generate_handler![
+            idle_seconds,
+            set_ics_url,
+            fetch_ics,
+            quit,
+            recording::model_status,
+            recording::download_model,
+            recording::start_recording,
+            recording::stop_recording,
+            recording::recording_status,
+            recording::open_last_note,
+        ])
         .run(tauri::generate_context!())
         .expect("error while running the app");
 }

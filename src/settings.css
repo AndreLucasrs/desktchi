@@ -63,6 +63,22 @@ input {
   color: inherit;
   font: inherit;
 }
+select {
+  width: 100%;
+  padding: 7px 9px;
+  border: 1px solid var(--field);
+  border-radius: 8px;
+  background: var(--surface);
+  color: inherit;
+  font: inherit;
+}
+
+.notes { display: grid; gap: 8px; margin: 4px 0 0; padding: 10px 12px 12px; border: 1px solid var(--line); border-radius: 10px; }
+.notes legend { padding: 0 4px; font-weight: 600; }
+.check { display: flex; align-items: center; gap: 8px; }
+.check input { width: auto; }
+.hint { margin: -4px 0 0; color: var(--muted); font-size: 12px; }
+
 input::placeholder { color: var(--muted); opacity: 1; }
 
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }

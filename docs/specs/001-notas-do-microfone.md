@@ -1,6 +1,6 @@
 # 001 - Notas do microfone
 
-- **Status:** Em andamento
+- **Status:** Em andamento (falta testar a gravação no Windows)
 - **Autor:** AndreLucasrs
 - **Data:** 2026-12-30
 - **RFC relacionada:** [RFC 001](../rfc/001-notas-e-memoria-de-reunioes.md) ([PR #5](https://github.com/caramelotech/desktchi/pull/5)), fase 1
@@ -18,7 +18,7 @@ A RFC ainda está em revisão. Esta spec separa o que não depende das perguntas
 | Nomes dos convidados no `.ics` | Não | Sim |
 | Nome e texto da nota (`notes.rs`) | Não | Sim |
 | Medir o Whisper em português | É a pergunta 2 | Spike à parte, `docs/spikes/001-transcricao-local.md` |
-| Gravar, transcrever, indicador, configuração, demo | Pergunta 1 (Desktchi ou app irmão) e 2 (modelo) | Não |
+| Gravar, transcrever, indicador, configuração, demo | Pergunta 1 (Desktchi ou app irmão) e 2 (modelo) | Sim, dentro do Desktchi, com o `small` como padrão; o código fica em `recording.rs` para virar app irmão sem reescrita |
 
 ## 2. Objetivos e não-objetivos
 
@@ -30,10 +30,12 @@ A RFC ainda está em revisão. Esta spec separa o que não depende das perguntas
 - Montar a nota com propriedades, título e transcrição com horário.
 - Não sobrescrever nota de reunião com o mesmo título no mesmo dia.
 - Impedir que título, nome ou fala quebrem a estrutura da nota.
+- Gravar o microfone e transcrever no computador, com o modelo baixado só quando a pessoa liga as notas.
+- Mostrar que está gravando, parar com um clique e apagar o áudio por padrão.
 
 ### Não-objetivos
 
-- Gravar o microfone, transcrever, baixar o modelo (próxima entrega desta spec).
+- Escolher a pasta das notas e o vault do Obsidian (fase 2).
 - Áudio do sistema, prints, resumo (fase 2).
 - Memória (fase 3).
 
@@ -59,7 +61,7 @@ flowchart LR
   - `notesAnswers` lista as respostas possíveis;
   - `answerNotes` guarda "sempre";
   - `stopAlwaysNotes` desfaz o "sempre".
-- **`notes.rs`:** `slug`, `note_path` e `render`, sem microfone nem rede. Ainda não é chamado pelo app; entra com `stop_recording`.
+- **`notes.rs`:** `slug`, `note_path` e `render`, sem microfone nem rede. Chamado pelo `stop_recording`.
 
 ## 4. Regras
 
@@ -108,10 +110,40 @@ origem: desktchi
 - `tests/ics.test.js`: convidados com e sem `CN`, sem e-mail no resultado.
 - `src-tauri/src/notes.rs`: slug, colisão, texto da nota, texto não confiável, transcrição vazia.
 
-## 7. Próxima entrega desta spec
+## 7. Gravação e transcrição
 
-- Comandos `start_recording`, `stop_recording` e `recording_status` no `main.rs` e no `site/demo.js`.
-- Configuração "ativar notas" e tamanho do modelo, com download só ao ativar.
-- Indicador no pet e na bandeja; clicar no pet para.
-- Áudio apagado depois da transcrição, a menos que a pessoa marque para guardar.
-- Cenários marcados `@pendente` no `.feature`.
+```mermaid
+sequenceDiagram
+    participant P as Pet (webview)
+    participant R as recording.rs
+    participant C as Thread de captura (cpal)
+    participant T as Thread de transcrição (whisper-rs)
+    P->>R: start_recording(reunião, modelo, guardar áudio)
+    R->>C: abre o microfone padrão
+    C-->>R: pronto (ou erro, mostrado na hora)
+    loop enquanto grava
+        C->>T: amostras pelo canal
+        T->>T: 16 kHz mono, corta ~30 s no trecho mais quieto, transcreve
+    end
+    P->>R: stop_recording
+    R->>C: para
+    T-->>R: trechos com horário
+    R->>R: notes.rs grava a nota
+    R-->>P: nome da nota
+```
+
+- **Modelos oferecidos:** `base`, `small` (padrão) e `medium`, pelo [spike de transcrição](../spikes/001-transcricao-local.md). Baixados do Hugging Face só quando a pessoa liga as notas e salva, para `<app data>/models/`. O arquivo só ganha o nome final quando chega inteiro.
+- **Transcrição:** 2 threads, português, sem contexto entre pedaços, `suppress_nst` contra "[MÚSICA DE FUNDO]". Pedaço quase em silêncio é pulado, porque o Whisper inventa texto no silêncio.
+- **Áudio:** fica na memória. Só vira `.wav` ao lado da nota se a pessoa marcou "guardar o áudio".
+- **Indicador:** bolinha vermelha no pet; na bandeja, a dica muda e, no macOS, aparece "● REC". Clicar no pet para e oferece abrir a nota.
+- **macOS:** `src-tauri/Info.plist` explica o uso do microfone; o sistema pergunta na primeira gravação.
+- **Demo:** `site/demo.js` responde que a demo não grava.
+- **Teste com modelo de verdade:** `recording::tests::transcribes_a_wav_with_a_real_model`, ignorado por padrão (veja o comentário no teste).
+
+## 8. Débitos desta entrega
+
+- Sem prioridade baixa de thread: o limite de 2 threads é o que protege a call.
+- Sem fila com limite: se a transcrição atrasar, o áudio acumula na memória até o fim.
+- O download do modelo confere o tamanho, não o hash.
+- A pasta das notas é fixa; escolher a pasta (e o vault do Obsidian) fica para a fase 2.
+- Microfone negado no macOS grava silêncio: a nota sai vazia, sem aviso específico.

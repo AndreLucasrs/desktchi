@@ -88,27 +88,27 @@ Funcionalidade: Notas do microfone
     Então a nota tem um só bloco de propriedades
     E título, nomes e falas ficam numa linha cada
 
-  @001-12 @pendente
+  @001-12
   Cenário: Grava e transcreve depois do "sim"
     Dado as notas ligadas e o modelo baixado
     Quando a pessoa responde "sim"
     Então o pet e a bandeja mostram que está gravando
     E a transcrição sai em trechos de cerca de 30 segundos
 
-  @001-13 @pendente
+  @001-13
   Cenário: Clicar no pet para a gravação
     Dado uma gravação em andamento
     Quando a pessoa clica no pet
     Então a gravação para
     E o pet diz "Nota salva. Abrir?"
 
-  @001-14 @pendente
+  @001-14
   Cenário: Áudio apagado por padrão
     Dado a opção de guardar áudio desligada
     Quando a nota é salva
     Então o arquivo de áudio não existe mais
 
-  @001-15 @pendente
+  @001-15
   Cenário: Modelo só baixa quando a pessoa liga as notas
     Dado as notas desligadas
     Então nenhum modelo de transcrição foi baixado

@@ -36,6 +36,20 @@
       </label>
       <p id="ics-error" class="error" role="alert" hidden></p>
       <button type="button" id="remove-ics" hidden>Remove calendar link</button>
+      <fieldset class="notes">
+        <legend>Meeting notes</legend>
+        <label class="check"><input name="notes" type="checkbox"> Offer to take notes before meetings</label>
+        <label>Transcription model
+          <select name="notesModel" aria-describedby="model-status">
+            <option value="base">Base · 142 MB · fast, more mistakes</option>
+            <option value="small">Small · 466 MB · recommended</option>
+            <option value="medium">Medium · 1.5 GB · for a fast computer</option>
+          </select>
+        </label>
+        <p id="model-status" class="hint" role="status"></p>
+        <label class="check"><input name="keepAudio" type="checkbox"> Keep the audio next to the note</label>
+        <small>Only the microphone, transcribed on this computer. Notes go to Documents/Desktchi/reunioes. Tell everyone before you record.</small>
+      </fieldset>
       <div class="save">
         <button type="submit" class="primary">Save</button>
         <p id="saved" class="saved" role="status"></p>

@@ -1,12 +1,9 @@
-//! Meeting note files (RFC 001, phase 1): name and Markdown text. Recording and transcription
-//! come later and call this; nothing here touches the microphone or the network.
+//! Meeting note files (RFC 001, phase 1): name and Markdown text. `recording.rs` calls this
+//! after the transcription; nothing here touches the microphone or the network.
 //!
 //! The format follows the RFC: YAML properties that Obsidian shows as-is, then the transcript
 //! with times. Meeting titles, names and speech are untrusted text, so they are flattened to
 //! one line and quoted where they could break the file's structure.
-
-// Wired up by `stop_recording` in the next step of phase 1.
-#![allow(dead_code)]
 
 use std::path::{Path, PathBuf};
 

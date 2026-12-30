@@ -19,7 +19,13 @@ function showIcsError(text) {
 icsInput.addEventListener('input', () => showIcsError(''));
 
 T.event.listen('settings-current', ({ payload }) => {
-  if (!editing) for (const f of FIELDS) form.elements[f].value = payload.settings[f];
+  if (!editing) {
+    for (const f of FIELDS) form.elements[f].value = payload.settings[f];
+    form.elements.notes.checked = payload.settings.notes;
+    form.elements.notesModel.value = payload.settings.notesModel;
+    form.elements.keepAudio.checked = payload.settings.keepAudio;
+    showModel();
+  }
   document.getElementById('s-active').textContent = payload.status.active;
   document.getElementById('s-egg').textContent = payload.status.egg;
   document.getElementById('s-meeting').textContent = payload.status.nextMeeting;
@@ -29,7 +35,49 @@ T.event.listen('settings-current', ({ payload }) => {
   errorEl.textContent = payload.status.calendarError ? `Calendar: ${payload.status.calendarError}` : '';
 });
 
-const saveNumbers = () => T.event.emit('settings-save', Object.fromEntries(FIELDS.map((f) => [f, form.elements[f].value])));
+const saveSettings = () => T.event.emit('settings-save', {
+  ...Object.fromEntries(FIELDS.map((f) => [f, form.elements[f].value])),
+  notes: form.elements.notes.checked,
+  notesModel: form.elements.notesModel.value,
+  keepAudio: form.elements.keepAudio.checked,
+});
+
+// ---- Transcription model: downloaded only when notes are turned on ----
+const modelStatus = document.getElementById('model-status');
+let modelTimer;
+const mb = (bytes) => `${Math.round(bytes / 1e6)} MB`;
+
+async function showModel() {
+  clearTimeout(modelTimer);
+  let s;
+  try {
+    s = await T.core.invoke('model_status', { size: form.elements.notesModel.value });
+  } catch (err) {
+    modelStatus.textContent = String(err);
+    return s;
+  }
+  if (s.downloading) {
+    modelStatus.textContent = s.total ? `Downloading… ${mb(s.done)} of ${mb(s.total)}` : 'Downloading…';
+    modelTimer = setTimeout(showModel, 1000);
+  } else {
+    modelStatus.textContent = s.downloaded ? 'Model ready.' : 'Downloads when you turn notes on and save.';
+  }
+  return s;
+}
+form.elements.notesModel.addEventListener('change', showModel);
+
+async function downloadModel() {
+  const size = form.elements.notesModel.value;
+  const download = T.core.invoke('download_model', { size });
+  setTimeout(showModel, 300); // after Rust marks the download as started
+  try {
+    await download;
+  } catch (err) {
+    modelStatus.textContent = String(err);
+    return;
+  }
+  showModel();
+}
 
 function flash(text) {
   saved.textContent = text;
@@ -51,8 +99,9 @@ form.addEventListener('submit', async (e) => {
   }
   showIcsError('');
   editing = false;
-  saveNumbers();
+  saveSettings();
   flash('Saved.');
+  if (form.elements.notes.checked && !(await showModel())?.downloaded) downloadModel();
 });
 
 removeIcs.addEventListener('click', async () => {
