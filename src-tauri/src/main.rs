@@ -1,5 +1,7 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod notes;
+
 use std::time::Duration;
 
 use tauri::{menu::{Menu, MenuItem}, tray::TrayIconBuilder, Manager};
