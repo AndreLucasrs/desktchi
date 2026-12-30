@@ -566,6 +566,16 @@ fn capture(tx: Sender<Vec<f32>>, stop: Arc<AtomicBool>, ready: Sender<Result<(us
                 None,
             )
         }
+        // Some USB microphones on Windows give 24-bit audio in 32-bit integers.
+        cpal::SampleFormat::I32 => {
+            let tx = tx.clone();
+            device.build_input_stream(
+                config.into(),
+                move |d: &[i32], _: &_| { let _ = tx.send(d.iter().map(|&s| s as f32 / 2_147_483_648.0).collect()); },
+                on_error,
+                None,
+            )
+        }
         f => return fail(format!("Unsupported microphone format: {f:?}")),
     };
     let stream = match stream {
