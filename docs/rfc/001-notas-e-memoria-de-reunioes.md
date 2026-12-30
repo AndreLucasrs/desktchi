@@ -487,6 +487,22 @@ flowchart LR
 
 Memória de equipe e de empresa (seção 6.8), identificação de quem falou, busca por semelhança e integração com o Meet, o Zoom e o Teams ficam para outras RFCs. O formato dos arquivos não muda: trocar ou somar um índice não mexe na memória.
 
+### 6.12 Ordem de merge
+
+As fases 1 e 2 estão em PRs empilhados: cada um parte do anterior, e o diff de cada um mostra os commits dos anteriores até eles entrarem. A ordem proposta, se a equipe estiver de acordo:
+
+| Ordem | PR | O que entra | Gera versão? |
+| --- | --- | --- | --- |
+| 1 | [#5](https://github.com/caramelotech/desktchi/pull/5) | Esta RFC | Não (só `docs/`) |
+| 2 | [#6](https://github.com/caramelotech/desktchi/pull/6) | Notas do microfone (fase 1), resumo, Mermaid e Excalidraw | Sim |
+| 3 | [#7](https://github.com/caramelotech/desktchi/pull/7) | Ajuda durante o dia | Sim |
+| 4 | [#8](https://github.com/caramelotech/desktchi/pull/8) | Caramelo, português, configurações novas, janela de notas e contexto | Sim |
+
+- **Antes do #6:** uma gravação real no app, no macOS (gravar, parar, ver a nota e a janela de notas). No Windows, se ninguém tiver como testar, a gravação entra como limite conhecido no README.
+- **Merge com "Create a merge commit"** em cada um. Com squash, o PR seguinte passa a mostrar os commits do anterior como mudança e precisa de rebase na `main`.
+- **Cada merge que mexe em `src/` gera uma versão** (`release.yml`), e os `feat` sobem a versão do meio. Se a equipe preferir uma versão só, dá para juntar apenas o #8, que já traz o #6 e o #7, e fechar os dois.
+- **Depois de cada merge,** o PR seguinte troca a base para a `main` sozinho; vale rodar o CI de novo antes do próximo.
+
 ## 7. Custo estimado
 
 Conta de planejamento, não medição. Os números do Whisper vêm do [README do whisper.cpp](https://github.com/ggml-org/whisper.cpp#memory-usage). Os demais são estimativas a confirmar no spike da fase 1.
