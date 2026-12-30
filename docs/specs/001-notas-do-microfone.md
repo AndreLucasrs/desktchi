@@ -85,13 +85,15 @@ Caminho: `<pasta>/<AAAA-MM-DD>-<slug>.md`. Na colisão: `-2`, `-3`.
 ---
 data: 2026-12-29
 inicio: "10:00"
-participantes: ["Ana", "Silva, Bruno"]
+participantes: ["[[Ana]]", "[[Silva, Bruno]]"]
 avisei_participantes: true
 tags: [reuniao]
 origem: desktchi
 ---
 
 # Planejamento
+
+Dia: [[2026-12-29]]
 
 ## Transcrição
 
@@ -103,6 +105,7 @@ origem: desktchi
 - Título, nomes e falas viram uma linha só. Nomes vão entre aspas, com `"` e `\` escapados.
 - Trecho vazio é ignorado. Sem nenhum trecho, a nota diz "_Nada foi transcrito._".
 - As chaves seguem a seção 6.3 da RFC, que o Obsidian mostra como propriedades.
+- Participantes saem como `[[wikilinks]]` e a nota liga para a nota do dia (`[[AAAA-MM-DD]]`), então no Obsidian a reunião aparece no grafo junto das pessoas e do dia. Os caracteres que quebram um link (`[ ] | # ^ \`) são removidos do nome.
 
 ## 6. Testes
 

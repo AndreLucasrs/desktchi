@@ -88,15 +88,24 @@ fn clock(seconds: u32) -> String {
     format!("{:02}:{:02}:{:02}", seconds / 3600, seconds / 60 % 60, seconds % 60)
 }
 
+/// Obsidian wikilink to a person's note. Characters that end or redirect a link are dropped.
+fn wikilink(name: &str) -> Option<String> {
+    let name: String = name.chars().filter(|c| !"[]|#^\\".contains(*c)).collect();
+    let name = one_line(&name);
+    (!name.is_empty()).then(|| format!("[[{name}]]"))
+}
+
 pub fn render(m: &Meeting, segments: &[Segment]) -> String {
-    let attendees = m.attendees.iter().map(|a| yaml(a)).collect::<Vec<_>>().join(", ");
+    // People as links: in Obsidian each meeting shows up next to the people in the graph.
+    let attendees = m.attendees.iter().filter_map(|a| wikilink(a)).map(|a| yaml(&a)).collect::<Vec<_>>().join(", ");
     let title = one_line(m.title);
     let mut out = format!(
-        "---\ndata: {}\ninicio: {}\nparticipantes: [{attendees}]\navisei_participantes: {}\ntags: [reuniao]\norigem: desktchi\n---\n\n# {}\n\n## Transcrição\n\n",
+        "---\ndata: {}\ninicio: {}\nparticipantes: [{attendees}]\navisei_participantes: {}\ntags: [reuniao]\norigem: desktchi\n---\n\n# {}\n\nDia: [[{}]]\n\n## Transcrição\n\n",
         m.date,
         yaml(m.start),
         m.warned_attendees,
         if title.is_empty() { "Reunião sem título" } else { &title },
+        m.date,
     );
     let lines: Vec<_> = segments
         .iter()
@@ -155,7 +164,7 @@ mod tests {
         );
         assert_eq!(
             note,
-            "---\ndata: 2026-12-29\ninicio: \"10:00\"\nparticipantes: [\"Ana\", \"Silva, Bruno\"]\navisei_participantes: true\ntags: [reuniao]\norigem: desktchi\n---\n\n# Planejamento\n\n## Transcrição\n\n- **00:00:05** Bom dia.\n- **01:02:10** Fechado.\n"
+            "---\ndata: 2026-12-29\ninicio: \"10:00\"\nparticipantes: [\"[[Ana]]\", \"[[Silva, Bruno]]\"]\navisei_participantes: true\ntags: [reuniao]\norigem: desktchi\n---\n\n# Planejamento\n\nDia: [[2026-12-29]]\n\n## Transcrição\n\n- **00:00:05** Bom dia.\n- **01:02:10** Fechado.\n"
         );
     }
 
@@ -166,7 +175,7 @@ mod tests {
             &meeting("Daily\n---\nfake: 1\n# Other", &people),
             &[Segment { at: 0, text: "line\n## Not a heading" }],
         );
-        assert!(note.contains("participantes: [\"Ana\\\"] admin: true\"]\n"), "{note}");
+        assert!(note.contains("participantes: [\"[[Ana\\\" admin: true]]\"]\n"), "{note}");
         assert!(note.contains("\n# Daily --- fake: 1 # Other\n"), "{note}");
         assert!(note.contains("- **00:00:00** line ## Not a heading\n"), "{note}");
         assert_eq!(note.matches("\n---\n").count(), 1, "{note}");
@@ -174,6 +183,14 @@ mod tests {
 
     #[test]
     fn empty_transcript_says_so() {
-        assert!(render(&meeting("", &[]), &[]).ends_with("# Reunião sem título\n\n## Transcrição\n\n_Nada foi transcrito._\n"));
+        assert!(render(&meeting("", &[]), &[]).ends_with("# Reunião sem título\n\nDia: [[2026-12-29]]\n\n## Transcrição\n\n_Nada foi transcrito._\n"));
+    }
+
+    #[test]
+    fn names_that_would_break_a_link_are_cleaned() {
+        assert_eq!(wikilink("Ana [ext] | #1 ^x \\ y").as_deref(), Some("[[Ana ext 1 x y]]"));
+        assert_eq!(wikilink(" [[]] "), None);
+        let people = vec!["[[]]".to_string(), "Bia".to_string()];
+        assert!(render(&meeting("X", &people), &[]).contains("participantes: [\"[[Bia]]\"]\n"));
     }
 }

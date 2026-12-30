@@ -56,7 +56,7 @@ Desktchi can take notes of a meeting from your microphone. It is off until you t
 1. Turn on **Offer to take notes before meetings**, choose a transcription model and save. The model downloads once (142 MB to 1.5 GB). **Small** is the default.
 2. When a meeting alert comes, the pet asks whether to take notes. For a repeating meeting you can answer **Always for this one**; it then records that meeting without asking, until you turn notes off.
 3. While it records, the pet shows a red dot. Click the pet to stop.
-4. The note goes to `Documents/Desktchi/reunioes/` (or the folder you choose in the settings), as Markdown with the date, start time, attendees and the transcript with times.
+4. The note goes to `Documents/Desktchi/reunioes/` (or the folder you choose in the settings), as Markdown with the date, start time, attendees and the transcript with times. Attendees are `[[links]]` and the note links to the day's note, so in [Obsidian](https://obsidian.md) meetings show up next to people in the graph; choose a folder inside your vault to use it.
 
 Tell everyone in the meeting before you record.
 
