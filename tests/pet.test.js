@@ -82,6 +82,7 @@ async function openPet(t, settings, { notes = [] } = {}) {
     },
     recording: () => pet.classList.contains('recording'),
     petKind: () => pet.dataset.pet,
+    mode: () => ['egg', 'hatching', 'stretching', 'idle', 'walking'].find((m) => pet.classList.contains(m)),
     petLabel: () => pet.attributes['aria-label'],
     invoked: (name) => app.calls.filter((c) => c[0] === name).map((c) => c[1]),
     walking: () => pet.classList.contains('walking'),
@@ -275,4 +276,16 @@ test('the Caramelo is drawn and speaks as a dog', async (t) => {
   assert.match(pet.lines()[0], /^Woof! .* Walk time\?/);
   await pet.send('settings-save', { maxHours: 0.01, breakMinutes: 10, hatchMinutes: 1, remindMinutes: 5, pet: 'desktchi', language: 'en' });
   assert.equal(pet.petKind(), 'desktchi');
+});
+
+test('the Caramelo stretches after waking up, then sits', async (t) => {
+  const pet = await openPet(t, { pet: 'caramelo' });
+  await pet.send('pet-command', 'reset-egg');
+  assert.equal(pet.mode(), 'egg');
+  await pet.send('pet-command', 'hatch-now');
+  assert.equal(pet.mode(), 'hatching');
+  await pet.wait(2500, 500);
+  assert.equal(pet.mode(), 'stretching');
+  await pet.wait(3500, 500);
+  assert.equal(pet.mode(), 'idle');
 });

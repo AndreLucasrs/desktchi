@@ -169,7 +169,7 @@ function showPet() {
 }
 
 function setMode(mode) {
-  pet.classList.remove('egg', 'hatching', 'idle', 'walking');
+  pet.classList.remove('egg', 'hatching', 'stretching', 'idle', 'walking');
   pet.classList.add(mode);
 }
 
@@ -312,6 +312,11 @@ async function hatch() {
   await sleep(2500);
   state.hatched = true;
   save();
+  // The Caramelo leaves the bed and stretches with a yawn before sitting down.
+  if (settings.pet === 'caramelo') {
+    setMode('stretching');
+    await sleep(3200);
+  }
   hatchingNow = false;
   setMode('idle');
   jump();
