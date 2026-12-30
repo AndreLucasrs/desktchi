@@ -76,6 +76,7 @@ Tell everyone in the meeting before you record.
 - Meeting notes record only your microphone: in a call, the note has only your side. Nobody is told apart.
 - Notes are in Portuguese.
 - If the computer can't keep up with the transcription for more than about 20 minutes, the note marks the stretch it skipped.
+- macOS 10.15 (Catalina) or newer: the transcription library needs it.
 - Linux is not supported: idle time always reads as active, and Wayland blocks moving windows.
 
 ## Development
