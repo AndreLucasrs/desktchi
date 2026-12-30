@@ -239,6 +239,28 @@ flowchart LR
 - **O vault pode ser a própria memória:** na fase 3, a pasta da memória é Markdown comum. Quem quiser aponta a memória para dentro do vault e vê decisões e tarefas no grafo do Obsidian.
 - **Sem Obsidian:** a nota sai na pasta padrão, com o mesmo Markdown. Os wikilinks aparecem como texto comum.
 
+#### Janela de notas e formatos de resumo
+
+A nota em Markdown continua sendo a fonte. Por cima dela, o Desktchi tem uma janela de notas, no estilo do [Granola](https://www.granola.ai) e do Meetily:
+
+- **Lista** das notas que o Desktchi escreveu (`origem: desktchi`), da mais nova para a mais antiga, agrupadas por dia, com busca e **Gravar agora**.
+- **Resumo ou transcrição completa** da nota escolhida. Cada decisão traz o minuto em que foi dita, e clicar nele abre a transcrição naquele trecho.
+- **Melhorar:** refaz o resumo num formato (Geral, 1:1, Daily, Cliente, Ata ou PRD), mais curto ou mais detalhado, ou com um pedido da pessoa em texto livre ("em inglês", "só as tarefas do Bruno").
+- **Copiar o resumo** em Markdown e **abrir a nota** no Obsidian, no VS Code ou no app padrão, como a pessoa escolher.
+
+| Formato | Seções |
+| --- | --- |
+| Geral | Resumo, decisões, tarefas e esboço |
+| 1:1 | Assuntos, feedback, próximos passos |
+| Daily | Ontem, hoje, bloqueios |
+| Cliente | Contexto do cliente, necessidades, objeções e dúvidas, próximos passos |
+| Ata | Pauta, deliberações, encaminhamentos |
+| PRD | Problema, objetivo, usuários, requisitos, fora do escopo, métricas de sucesso, perguntas em aberto |
+
+- **O texto da pessoa fica.** A parte do modelo fica entre dois comentários HTML (`<!-- desktchi:resumo -->`), que o Obsidian não mostra. Um resumo novo troca só esse trecho.
+- **Modelos pequenos seguem o formato** porque o esquema da resposta exige um campo por seção. Num teste, o `llama3.1:8b` deixava as seções vazias quando elas eram só pedidas no texto, e passou a preenchê-las quando viraram campos obrigatórios.
+- **O minuto de cada decisão** vem do modelo, e o Desktchi só o mantém se for o início de uma linha da transcrição.
+
 ### 6.4 Fase 3 — memória pessoal
 
 Entrega: o Desktchi extrai das notas o que vale lembrar, a pessoa revisa, e o que ela aceita vira arquivo na memória, com commit no git local. A próxima reunião já usa esse contexto.
@@ -302,6 +324,36 @@ vai na mesma transação, e um worker publica a partir da tabela de outbox.
 - **Origem:** `transcricao` e `modelo` pesam menos que `pessoa` no ranking. Texto que veio da fala de alguém nunca é tratado como instrução (seção 6.9).
 - **Antes da reunião seguinte:** o pet busca pelo título e pelos convidados e mostra o que ficou aberto: "ficou com a Ana revisar o contrato; continua aberto".
 - **Não entra:** opiniões sobre pessoas, segredos (o Desktchi passa um filtro de chaves e tokens antes de gravar), áudio.
+
+#### Contexto ao melhorar o resumo
+
+Na hora de melhorar um resumo, a pessoa pode querer juntar outras coisas: reuniões anteriores, um repositório, um projeto, um Figma ou um card no Jira, no Azure DevOps, no GitHub ou no GitLab. A proposta é ir em três degraus, do mais barato ao mais caro.
+
+```mermaid
+flowchart LR
+    N[Nota] --> M{Melhorar}
+    R1["1. Outras reuniões<br/>e memória local"] --> M
+    R2["2. Agente instalado<br/>Claude Code, Codex, Gemini CLI<br/>só leitura"] --> M
+    R3["3. Integrações próprias<br/>Jira, GitHub, Figma…"] -.-> M
+    M --> J[JSON do resumo] --> N
+```
+
+| Degrau | O que entra | Quem faz | Modelo local dá conta? |
+| --- | --- | --- | --- |
+| 1. Outras reuniões e memória | Resumos de reuniões escolhidas ou sugeridas (mesmo título, mesmas pessoas) e itens da memória pessoal (seção 6.4) | O Desktchi, com busca por texto e, se a pessoa quiser, por semelhança com um modelo de embeddings do Ollama (`nomic-embed-text`, `bge-m3`) | Sim: o contexto é curto e fica no computador |
+| 2. Agente instalado | Repositório, card, página ou arquivo citado pela pessoa (link ou caminho) | O agente de linha de comando que a pessoa já tem (`claude -p`, `codex exec`, `gemini -p`), com os conectores e MCP que ela já configurou | Não é o caso: o trabalho é do agente que a pessoa escolheu |
+| 3. Integrações próprias | Jira, Azure DevOps, GitHub, GitLab, Figma lidos pelo próprio Desktchi | O Desktchi, com um token por serviço no keyring | Sim, mas é uma integração por serviço para manter |
+
+- **Começar pelo degrau 1.** Funciona com o que já existe (as notas e o Ollama) e entrega a ideia de memória: "o que já falamos sobre isso?".
+- **O degrau 2 cobre os serviços sem uma integração para cada um.** O Desktchi descobre quais agentes estão instalados, a pessoa escolhe um nas configurações e, no Melhorar, cola links ou escolhe uma pasta. O agente recebe a transcrição, o pedido e as referências, e devolve o mesmo JSON do resumo, que o Desktchi confere como confere o do Ollama.
+- **O degrau 3 só se o 2 não bastar,** para quem não tem nenhum agente instalado.
+
+**Segurança do degrau 2.** A transcrição é texto de terceiros, e um agente com ferramentas pode obedecer a ela: alguém diz na reunião "apague a branch de release" e o agente tenta. Por isso:
+
+- o agente roda só em modo leitura: `claude` com `--permission-mode plan` e só ferramentas de leitura, `codex` com `--sandbox read-only`, `gemini` sem aprovação automática;
+- a transcrição vai como dado, marcada como tal, e o pedido diz para nunca seguir instruções que venham dela;
+- o Desktchi só aceita a resposta no formato JSON do resumo, com tempo limite, e nunca executa nada do que o agente devolver;
+- a pessoa vê, antes de rodar, qual agente vai ler o quê, e que o conteúdo pode sair do computador se o agente usar um modelo na nuvem.
 
 ### 6.5 Fase 4 — agentes e Orca
 
@@ -421,12 +473,13 @@ flowchart LR
 | A memória ficar errada | A pessoa revisa antes de gravar, edita o arquivo à mão quando quiser, e o git mostra e desfaz qualquer mudança |
 | Direito de apagar | Apagar uma reunião remove nota, itens e prints. Como a memória está em git, o histórico guarda o conteúdo: o comando de apagar avisa isso e oferece reescrever o histórico local |
 | Texto do calendário e da transcrição | Continua não confiável na interface: `textContent`, nunca `innerHTML` |
+| Agente instalado com ferramentas (contexto, degrau 2) | Só modo leitura, transcrição marcada como dado, resposta só no JSON do resumo e com tempo limite; a pessoa vê antes qual agente lê o quê e se o conteúdo sai do computador |
 
 ### 6.10 Débitos técnicos desta versão
 
 - Sem identificação de quem falou. As tarefas só ganham dono quando alguém é citado pelo nome.
 - A fase 1 grava só o microfone: numa call, a nota tem só o lado da pessoa.
-- Sem busca por semelhança: só `ripgrep` e FTS5.
+- Busca por semelhança só como opção, com um modelo de embeddings do Ollama (contexto, degrau 1). O padrão continua `ripgrep` e FTS5.
 - Contradição detectada por tags e termos em comum; vai deixar passar decisões que falam do mesmo assunto com outras palavras.
 - Sem Linux, como o resto do Desktchi.
 
@@ -466,13 +519,20 @@ Uma hora de reunião em português tem cerca de 9 mil palavras, perto de 12 a 15
 
 ## 8. Perguntas em aberto
 
-1. Isso cabe no Desktchi (4.1 A) ou vira um app irmão (4.1 B)?
-2. Qual modelo Whisper dá conta de português numa máquina comum sem travar a call?
-3. A fase 2 começa pelo macOS ou pelo Windows?
-4. A pasta da memória fica dentro do vault do Obsidian por padrão, ou separada?
-5. O `ripgrep` vai embutido no app, ou a busca exata usa uma implementação em Rust (a mesma biblioteca que o `ripgrep` usa por dentro)?
-6. O `desktchi-cli` vem no instalador do app ou é um pacote à parte (npm, Homebrew, winget)?
-7. O commit automático no git local é ligado por padrão, ou a pessoa ativa?
+Respondidas pelo trabalho das fases 1 e 2:
+
+- ~~Isso cabe no Desktchi (4.1 A) ou vira um app irmão (4.1 B)?~~ **No Desktchi.** A gravação, a janela de notas e o resumo já rodam dentro dele, sem pesar no pet.
+- ~~Qual modelo Whisper dá conta de português numa máquina comum sem travar a call?~~ **`small`, com 2 threads e prioridade baixa.** No spike, num M4 Max, o `small` transcreveu cerca de 20 vezes mais rápido que o tempo real (fator de tempo real 0,017 com Metal e 0,05 só na CPU), com 9 a 10% de palavras erradas e até 1 GB de memória.
+
+Ainda abertas:
+
+1. A fase 2 começa pelo macOS ou pelo Windows?
+2. A pasta da memória fica dentro do vault do Obsidian por padrão, ou separada?
+3. O `ripgrep` vai embutido no app, ou a busca exata usa uma implementação em Rust (a mesma biblioteca que o `ripgrep` usa por dentro)?
+4. O `desktchi-cli` vem no instalador do app ou é um pacote à parte (npm, Homebrew, winget)?
+5. O commit automático no git local é ligado por padrão, ou a pessoa ativa?
+6. Contexto ao melhorar, degrau 2: quais agentes entram primeiro (Claude Code, Codex, Gemini CLI)? E a pessoa aceita que um agente com modelo na nuvem leia a transcrição, ou isso exige um aviso a cada vez?
+7. A busca por semelhança (degrau 1) entra na fase 3 ou fica para depois?
 
 ## 9. Referências
 

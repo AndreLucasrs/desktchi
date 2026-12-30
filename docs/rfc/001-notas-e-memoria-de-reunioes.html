@@ -1,4 +1,13 @@
-<!doctype html>
+    <p class="muted">Já respondidas: fica <b>no Desktchi</b>, e o Whisper <b>small</b> com 2 threads dá conta (no spike, cerca de 20 vezes mais rápido que o tempo real, com 9 a 10% de palavras erradas).</p>
+    <ol class="qs">
+      <li>A fase 2 começa pelo macOS ou pelo Windows?</li>
+      <li>Identificar quem falou entra em alguma fase?</li>
+      <li>A pasta da memória fica dentro do vault do Obsidian por padrão, ou separada?</li>
+      <li>O commit automático no git local vem ligado, ou a pessoa ativa?</li>
+      <li>O <code>desktchi-cli</code> vem no instalador ou é um pacote à parte?</li>
+      <li>Quais agentes instalados entram primeiro no contexto (Claude Code, Codex, Gemini CLI), e um agente com modelo na nuvem pode ler a transcrição sem aviso a cada vez?</li>
+      <li>A busca por semelhança entra na fase 3 ou fica para depois?</li>
+    </ol><!doctype html>
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
@@ -359,6 +368,28 @@ flowchart LR
   </section>
 
   <section>
+    <span class="eyebrow">Fase 2 · já no código</span>
+    <h2>Uma janela de notas, com formatos e PRD</h2>
+    <p>Por cima do Markdown, uma janela no estilo do Granola: notas por dia, resumo ou transcrição completa, e <b>Melhorar</b> para refazer o resumo como Geral, 1:1, Daily, Cliente, Ata ou <b>PRD</b>, mais curto, mais detalhado ou com um pedido seu. Cada decisão aponta o minuto em que foi dita. O resumo do modelo fica entre marcadores invisíveis, então o que você escreveu na nota fica.</p>
+  </section>
+
+  <section class="band">
+    <span class="eyebrow">Contexto</span>
+    <h2>Juntar outras reuniões, repositórios e cards ao melhorar</h2>
+    <div class="table">
+      <table>
+        <thead><tr><th>Degrau</th><th>O que entra</th><th>Quem faz</th></tr></thead>
+        <tbody>
+          <tr class="rec-row"><td>1. Outras reuniões e memória</td><td>reuniões escolhidas ou sugeridas (mesmo título, mesmas pessoas) e a memória pessoal</td><td>o Desktchi, no computador; busca por semelhança opcional com embeddings do Ollama</td></tr>
+          <tr><td>2. Agente instalado</td><td>repositório, Figma, card do Jira, Azure DevOps, GitHub ou GitLab</td><td>Claude Code, Codex ou Gemini CLI, que a pessoa já tem, em modo só leitura</td></tr>
+          <tr><td>3. Integrações próprias</td><td>os mesmos serviços, sem agente</td><td>o Desktchi, com um token por serviço; só se o degrau 2 não bastar</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <p class="muted">A transcrição é texto de terceiros: o agente roda só lendo, recebe a transcrição marcada como dado e só pode devolver o JSON do resumo. Você vê antes qual agente vai ler o quê.</p>
+  </section>
+
+  <section>
     <span class="eyebrow">Depois</span>
     <h2>Equipes no estilo Bruno: um repositório por time</h2>
     <p>As quatro fases são para uso individual. Quando a ideia se provar, a memória de equipe segue o jeito do <a href="https://www.usebruno.com">Bruno</a>: arquivos de texto num repositório git que o time clona, sem servidor e sem nuvem nossa.</p>
@@ -391,6 +422,7 @@ flowchart LR
           <tr><td>Prints sensíveis</td><td>Só quando você pede, e você revisa antes de qualquer print subir de camada</td></tr>
           <tr><td>Prompt injection</td><td>O que alguém fala vira texto que um agente lê; cada item carrega a origem e a skill manda nunca seguir ordens de conteúdo de reunião</td></tr>
           <tr><td>Memória errada</td><td>Você revisa antes de gravar, edita o arquivo quando quiser, e o git mostra e desfaz qualquer mudança</td></tr>
+          <tr><td>Agente lendo a reunião</td><td>Só modo leitura, transcrição marcada como dado, resposta só no JSON do resumo e com tempo limite</td></tr>
           <tr><td>Direito de apagar</td><td>Apagar a reunião remove nota, itens e prints; como há git, o comando avisa e oferece limpar o histórico local</td></tr>
         </tbody>
       </table>
