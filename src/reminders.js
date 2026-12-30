@@ -1,5 +1,6 @@
 // Rules for breaks and meeting alerts, with no DOM or Tauri. pet.js shows the results.
 import { upcoming } from './ics.js';
+import { t } from './i18n.js';
 
 const SNOOZE_MS = 15 * 60_000;
 
@@ -51,14 +52,15 @@ export function meetingAlerts(events, session, settings, now) {
   for (const e of soon) {
     const key = `${e.uid}|${e.start.getTime()}`;
     const mins = Math.round((e.start - now) / 60_000);
-    const title = e.summary || 'Untitled meeting';
+    const lang = settings.lang ?? 'en';
+    const title = e.summary || t(lang, 'meeting.untitled');
     const meeting = { meeting: key, uid: e.uid, title, start: e.start, recurring: Boolean(e.rrule), attendees: e.attendees ?? [] };
     if (mins > 0 && !notified.has(`${key}|pre`)) {
       notified.add(`${key}|pre`);
-      alerts.push({ ...meeting, text: `Meeting in ${mins} min: ${title}` });
+      alerts.push({ ...meeting, text: t(lang, 'meeting.soon', { mins, title }) });
     } else if (mins <= 0 && !notified.has(`${key}|now`)) {
       notified.add(`${key}|pre`).add(`${key}|now`);
-      alerts.push({ ...meeting, text: `Meeting starting now: ${title}` });
+      alerts.push({ ...meeting, text: t(lang, 'meeting.now', { title }) });
     }
   }
   return alerts;

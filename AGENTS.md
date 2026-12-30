@@ -34,6 +34,7 @@ There is no bundler and no framework: the files in `src/` are served as they are
 | `src/pet.js` | Pet window (`main`): state, 15 s tick, walking, speech bubble, pointer, tested in `tests/pet.test.js` with a fake window and clock |
 | `src/settings.js` | Settings window (`settings`): form and test buttons |
 | `src/ics.js` | `.ics` parser and recurrence, with no DOM or Tauri, tested in `tests/ics.test.js` |
+| `src/i18n.js` | All app text in English and Portuguese, with a variant per pet (`key@caramelo`); `t(lang, key, vars, pet)` |
 | `src/proactive.js` | Help during the day: open tasks before a meeting, summary of the day, with no DOM or Tauri, tested in `tests/proactive.test.js` |
 | `src/reminders.js` | Break and meeting alert rules, with no DOM or Tauri, tested in `tests/reminders.test.js` |
 | `src-tauri/src/main.rs` | Commands: `idle_seconds`, `set_ics_url`, `fetch_ics`, `quit`; tray icon menu |
@@ -50,6 +51,7 @@ There is no bundler and no framework: the files in `src/` are served as they are
 - **Rust does only what the webview cannot:** system idle time, credential store, calendar download (blocked by CORS in the webview), the tray icon and quitting.
 - **New break or meeting rules go in `reminders.js`, with a test.** `pet.js` only shows the result.
 - **A new number setting** goes in `DEFAULTS` (`pet.js`), `FIELDS` (`settings.js`) and the form in `settings.html`.
+- **Two pets** (Settings → Pet): the Desktchi and the Caramelo, both drawn in `index.html` and switched by `data-pet` on `#pet`. A new mode needs art and CSS for both. The Caramelo's colors come from the Caramelo Tech mascot in `caramelotech/.github/brand/mascote`.
 - **Window positions are physical pixels.** Multiply by the monitor `scaleFactor` when a distance must look the same on every screen.
 - **Releases are automatic.** `.github/workflows/release.yml` runs on merges to `main` that change `src/` or `src-tauri/`; `scripts/release.js` picks the version and writes the notes from the commits, so commit types matter. The version in `tauri.conf.json` is only used for the first release and local builds.
 - **`site/` is the demo page**, in Portuguese, published to GitHub Pages by `.github/workflows/pages.yml`. It runs the real `src/` files in iframes, and `site/demo.js` stands in for Tauri. If `src/` starts to use a new Tauri API or command, add it there too, or the demo breaks.
@@ -67,7 +69,7 @@ There is no bundler and no framework: the files in `src/` are served as they are
 - **`src/vendor/rrule.min.js` is a copy.** Do not edit it. After updating the npm package, copy `node_modules/rrule/dist/es5/rrule.min.js` there again.
 - **Recurring events follow the local wall clock** and use rrule's floating time (`toFloating` and `fromFloating`). Add a test in `tests/ics.test.js` when you change dates or recurrence.
 - **`site/tokens.css` and `site/familia.css` are copies** from `caramelotech/.github/brand`. Do not edit them. `src/settings.css` repeats their colors.
-- App text is in English; `site/` is in Brazilian Portuguese and follows the brand voice. Comments explain why, not what.
+- App text is in English and Brazilian Portuguese, in `src/i18n.js` (Settings → Language, "auto" follows the system). Add every new text to both languages; `tests/i18n.test.js` checks. Texts in Rust error messages and the tray menu are still English only. `site/` is in Brazilian Portuguese and follows the brand voice. Code and comments are in English; comments explain why, not what.
 
 ## Git
 

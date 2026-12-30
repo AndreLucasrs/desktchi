@@ -15,6 +15,9 @@ function element() {
     handlers: {},
     children: [],
     hidden: true,
+    dataset: {},
+    attributes: {},
+    setAttribute(name, value) { this.attributes[name] = value; },
     classList: {
       add: (...names) => names.forEach((n) => classes.add(n)),
       remove: (...names) => names.forEach((n) => classes.delete(n)),
@@ -35,7 +38,7 @@ async function openPet(t, settings, { notes = [] } = {}) {
   const listeners = {};
   const app = { moves: 0, calendar: null, calls: [], notes };
   const store = {
-    settings: JSON.stringify({ maxHours: 5, breakMinutes: 10, hatchMinutes: 1, remindMinutes: 5, ...settings }),
+    settings: JSON.stringify({ maxHours: 5, breakMinutes: 10, hatchMinutes: 1, remindMinutes: 5, language: 'en', ...settings }),
     state: JSON.stringify({ createdAt: 0, hatched: true, activeSeconds: 0, snoozeUntil: 0 }),
   };
   const win = {
@@ -78,6 +81,8 @@ async function openPet(t, settings, { notes = [] } = {}) {
       await flush();
     },
     recording: () => pet.classList.contains('recording'),
+    petKind: () => pet.dataset.pet,
+    petLabel: () => pet.attributes['aria-label'],
     invoked: (name) => app.calls.filter((c) => c[0] === name).map((c) => c[1]),
     walking: () => pet.classList.contains('walking'),
     click: () => { pet.handlers.mousedown({ button: 0 }); pet.handlers.mouseup({ button: 0 }); },
@@ -253,4 +258,21 @@ test('a short gap between meetings brings a break, without waiting for the hourl
   await pet.send('pet-command', 'refresh-calendar');
   await pet.wait(60 * MIN, 15_000);
   assert.match(pet.lines().join(' '), /until Beta\. Stretch/);
+});
+
+test('in Portuguese, the pet speaks Portuguese', async (t) => {
+  const pet = await openPet(t, { language: 'pt', remindMinutes: 5 });
+  await pet.meetings(['Alpha', START + 5 * MIN + 15_000]);
+  await pet.wait(15_000);
+  assert.deepEqual(pet.lines(), ['Reunião em 5 min: Alpha']);
+});
+
+test('the Caramelo is drawn and speaks as a dog', async (t) => {
+  const pet = await openPet(t, { pet: 'caramelo', maxHours: 0.01 });
+  assert.equal(pet.petKind(), 'caramelo');
+  assert.match(pet.petLabel(), /Caramelo/);
+  await pet.wait(MIN);
+  assert.match(pet.lines()[0], /^Woof! .* Walk time\?/);
+  await pet.send('settings-save', { maxHours: 0.01, breakMinutes: 10, hatchMinutes: 1, remindMinutes: 5, pet: 'desktchi', language: 'en' });
+  assert.equal(pet.petKind(), 'desktchi');
 });

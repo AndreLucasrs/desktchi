@@ -1,4 +1,5 @@
 import { parseIcs, upcoming } from './ics.js';
+import { LANGUAGES, resolveLang, t } from './i18n.js';
 import { HELP_LEVELS, WORK_DEFAULTS, dailyBrief, endOfDay, forgottenTasks, meetingContext, meetingGap, turnOffHelp } from './proactive.js';
 import { answerNotes, checkBreak, freshSession, meetingAlerts, notesAnswers, notesOffer, snooze } from './reminders.js';
 
@@ -8,7 +9,8 @@ const CALENDAR_REFRESH_MS = 5 * 60_000;
 const NUMBERS = { maxHours: 5, breakMinutes: 10, hatchMinutes: 2, remindMinutes: 5 };
 const MODELS = ['base', 'small', 'medium'];
 const SUMMARIES = ['off', 'ollama', 'claude'];
-const DEFAULTS = { ...NUMBERS, notes: false, notesModel: 'small', keepAudio: false, summary: 'off', ollamaModel: 'llama3.1:8b', help: 'light', myName: '', ...WORK_DEFAULTS };
+const DEFAULTS = { ...NUMBERS, notes: false, notesModel: 'small', keepAudio: false, summary: 'off', ollamaModel: 'llama3.1:8b', help: 'light', myName: '', ...WORK_DEFAULTS, pet: 'desktchi', language: 'auto' };
+const PETS = ['desktchi', 'caramelo'];
 const freshState = () => ({ createdAt: Date.now(), hatched: false, activeSeconds: 0, snoozeUntil: 0 });
 
 const pet = document.getElementById('pet');
@@ -19,6 +21,10 @@ const load = (key, defaults) => {
 };
 
 let settings = load('settings', DEFAULTS);
+// The language actually used: "auto" follows the system. Kept in settings for the other modules.
+const withLang = (s) => ({ ...s, lang: resolveLang(s.language, globalThis.navigator?.language) });
+settings = withLang(settings);
+const tr = (key, vars) => t(settings.lang, key, vars, settings.pet);
 let state = load('state', freshState());
 const session = freshSession();
 const save = () => {
@@ -54,7 +60,7 @@ function alertMeetings(alerts, ms) {
   const lines = alertsShown.map((a) => (a.wrap ? a : a.text));
   alertUntil = 0;
   // The bubble fits 4 lines.
-  say(lines.length > 4 ? [...lines.slice(0, 3), `+${lines.length - 3} more`] : lines, ms);
+  say(lines.length > 4 ? [...lines.slice(0, 3), tr('more', { n: lines.length - 3 })] : lines, ms);
   alertUntil = Date.now() + ms;
   jump();
 }
@@ -89,12 +95,12 @@ function showRecording(on) {
   pet.classList.toggle('recording', on);
 }
 
-const LABELS = { yes: 'Yes', no: 'No', always: 'Always for this one' };
+const LABELS = { yes: 'notes.yes', no: 'notes.no', always: 'notes.always' };
 
 function askNotes(alert, context) {
   ask(
-    [`Take notes of “${alert.title}”?`, ...(context ? [{ text: context, wrap: true }] : []), 'Let everyone know you are recording.'],
-    notesAnswers(alert).map((answer) => [LABELS[answer], () => {
+    [tr('notes.ask', { title: alert.title }), ...(context ? [{ text: context, wrap: true }] : []), tr('notes.warn')],
+    notesAnswers(alert).map((answer) => [tr(LABELS[answer]), () => {
       const record = answerNotes(alert, answer, state);
       save();
       if (record) startNotes(alert);
@@ -115,18 +121,18 @@ async function startNotes(alert, always = false) {
   try {
     await T.core.invoke('start_recording', { meeting, model: settings.notesModel, keepAudio: settings.keepAudio });
   } catch (err) {
-    say(`I can't take notes: ${err}`, 10_000);
+    say(tr('notes.cant', { error: err }), 10_000);
     return;
   }
   showRecording(true);
   jump();
   alertUntil = 0;
-  say(always ? `Taking notes of “${alert.title}”, as you asked. Click me to stop.` : 'Taking notes. Click me to stop.', 8000);
+  say(always ? tr('notes.startedAlways', { title: alert.title }) : tr('notes.started'), 8000);
 }
 
 async function stopNotes() {
   showRecording(false);
-  say('Finishing the note…', 0);
+  say(tr('notes.finishing'), 0);
   try {
     await T.core.invoke('stop_recording');
   } catch (err) {
@@ -137,23 +143,29 @@ async function stopNotes() {
   bubble.hidden = true;
   digest.at = 0; // a new note: read the notes again next time
   if (settings.summary !== 'off') {
-    say('Note saved. Writing the summary and the diagram…', 0);
+    say(tr('notes.summarizing'), 0);
     try {
       await T.core.invoke('summarize_last_note', { provider: settings.summary, ollamaModel: settings.ollamaModel });
     } catch (err) {
       bubble.hidden = true;
-      ask(`Note saved, without a summary: ${err}`, [
-        ['Open', () => T.core.invoke('open_last_note').catch((e) => say(String(e), 8000))],
-        ['OK', () => {}],
+      ask(tr('notes.noSummary', { error: err }), [
+        [tr('notes.open'), () => T.core.invoke('open_last_note').catch((e) => say(String(e), 8000))],
+        [tr('ok'), () => {}],
       ], 30_000);
       return;
     }
     bubble.hidden = true;
   }
-  ask('Note saved. Open it?', [
-    ['Open', () => T.core.invoke('open_last_note').catch((err) => say(String(err), 8000))],
-    ['Not now', () => {}],
+  ask(tr('notes.saved'), [
+    [tr('notes.open'), () => T.core.invoke('open_last_note').catch((err) => say(String(err), 8000))],
+    [tr('notes.notNow'), () => {}],
   ], 30_000);
+}
+
+// Which pet to draw (Settings → Pet) and its name for screen readers.
+function showPet() {
+  pet.dataset.pet = settings.pet;
+  pet.setAttribute('aria-label', tr('pet.label'));
 }
 
 function setMode(mode) {
@@ -256,8 +268,8 @@ const HELP_EVERY_MS = 60 * 60_000; // summaries and reminders: at most one per h
 function showHelp(kind, lines) {
   save();
   ask(lines, [
-    ['OK', () => {}],
-    ["Don't show this again", () => { turnOffHelp(kind, state); save(); }],
+    [tr('ok'), () => {}],
+    [tr('help.off'), () => { turnOffHelp(kind, state); save(); }],
   ], 60_000);
 }
 
@@ -296,14 +308,14 @@ let lastTick = Date.now();
 async function hatch() {
   hatchingNow = true;
   setMode('hatching');
-  say('Something is happening…', 3000);
+  say(tr('hatch.start'), 3000);
   await sleep(2500);
   state.hatched = true;
   save();
   hatchingNow = false;
   setMode('idle');
   jump();
-  say("Hi! I'll stay right here. Right-click me for settings.", 10_000);
+  say(tr('hatch.hello'), 10_000);
 }
 
 async function tick() {
@@ -313,13 +325,13 @@ async function tick() {
 
   const idle = await T.core.invoke('idle_seconds');
   const check = checkBreak(state, session, settings, { now, idle, elapsed, reminding: walking });
-  if (check.welcomeBack) say('Welcome back! Good break.', 8000);
+  if (check.welcomeBack) say(tr('break.welcome'), 8000);
 
   if (!state.hatched && !hatchingNow && !session.testing && now >= state.createdAt + settings.hatchMinutes * 60_000) hatch();
 
   if (check.remind) {
     if (!walking) walk();
-    say(`You've been on the computer for ${fmt(check.seconds)}. Time for a break? Click me to snooze.`, 0);
+    say(tr('break.ask', { time: fmt(check.seconds) }), 0);
   } else if (walking) {
     walking = false;
     if (now >= alertUntil) bubble.hidden = true;
@@ -336,8 +348,10 @@ function status() {
   return {
     active: fmt(state.activeSeconds),
     hatched: state.hatched,
-    egg: state.hatched ? 'Hatched' : `Hatches in ${Math.max(0, Math.ceil((state.createdAt + settings.hatchMinutes * 60_000 - now) / 60_000))} min`,
-    nextMeeting: next ? `${next.start.toLocaleString([], { weekday: 'short', hour: '2-digit', minute: '2-digit' })} · ${next.summary || 'Untitled'}` : calendarError ? 'Unavailable' : calendarLinked ? 'None in the next 7 days' : 'No calendar linked',
+    egg: state.hatched ? tr('status.hatched') : tr('status.hatchesIn', { mins: Math.max(0, Math.ceil((state.createdAt + settings.hatchMinutes * 60_000 - now) / 60_000)) }),
+    nextMeeting: next
+      ? `${next.start.toLocaleString(settings.lang === 'pt' ? 'pt-BR' : 'en', { weekday: 'short', hour: '2-digit', minute: '2-digit' })} · ${next.summary || tr('status.untitled')}`
+      : tr(calendarError ? 'status.unavailable' : calendarLinked ? 'status.noMeetings' : 'status.noCalendar'),
     calendarError,
     calendarLinked,
   };
@@ -388,12 +402,12 @@ function onClick() {
     walking = false;
     const snoozed = snooze(state, session, settings, Date.now());
     save();
-    say(snoozed ? "Okay! I'll ask again in 15 minutes." : 'Test over. In a real reminder, a click gives you 15 more minutes.', 6000);
+    say(tr(snoozed ? 'break.snoozed' : 'break.testOver'), 6000);
   } else if (!state.hatched) {
-    say('It feels warm in here…', 4000);
+    say(tr('egg.click'), 4000);
   } else {
     jump();
-    say(`Active time: ${fmt(state.activeSeconds)}`, 4000);
+    say(tr('active', { time: fmt(state.activeSeconds) }), 4000);
   }
 }
 
@@ -407,6 +421,8 @@ function setupEvents() {
     next.notes = payload.notes === true;
     next.notesModel = MODELS.includes(payload.notesModel) ? payload.notesModel : DEFAULTS.notesModel;
     next.keepAudio = payload.keepAudio === true;
+    next.pet = PETS.includes(payload.pet) ? payload.pet : DEFAULTS.pet;
+    next.language = LANGUAGES.includes(payload.language) ? payload.language : DEFAULTS.language;
     next.summary = SUMMARIES.includes(payload.summary) ? payload.summary : DEFAULTS.summary;
     next.ollamaModel = /^[\w.:/-]{1,100}$/.test(payload.ollamaModel ?? '') ? payload.ollamaModel : DEFAULTS.ollamaModel;
     next.help = HELP_LEVELS.includes(payload.help) ? payload.help : DEFAULTS.help;
@@ -414,7 +430,8 @@ function setupEvents() {
     const hour = (v) => (Number.isInteger(Number(v)) && v !== '' ? Number(v) : NaN);
     const [ws, we] = [hour(payload.workStart), hour(payload.workEnd)];
     Object.assign(next, ws >= 0 && we <= 24 && ws < we ? { workStart: ws, workEnd: we } : WORK_DEFAULTS);
-    settings = next;
+    settings = withLang(next);
+    showPet();
     save();
     await refreshCalendar();
     reply();
@@ -425,7 +442,7 @@ function setupEvents() {
       session.testing = true;
       tick();
     } else if (payload === 'test-meeting') {
-      alertMeetings([{ meeting: 'test', text: 'Meeting in 5 min: Test meeting' }], 15_000);
+      alertMeetings([{ meeting: 'test', text: tr('meeting.soon', { mins: 5, title: tr('meeting.test') }) }], 15_000);
     } else if (payload === 'hatch-now') {
       state.createdAt = 0;
       tick();
@@ -438,7 +455,7 @@ function setupEvents() {
       state = { ...freshState(), notesAlways: state.notesAlways, helpOff: state.helpOff, briefDay: state.briefDay };
       save();
       setMode('egg');
-      say('A new egg!', 4000);
+      say(tr('egg.new'), 4000);
     }
     reply();
   });
@@ -452,8 +469,9 @@ async function start() {
     Math.round(area.position.x + area.size.width - size.width - 40),
     Math.round(area.position.y + area.size.height - size.height),
   ));
+  showPet();
   setMode(state.hatched ? 'idle' : 'egg');
-  if (!state.hatched) say('Right-click me for settings.', 8000);
+  if (!state.hatched) say(tr('egg.first'), 8000);
   save();
   setupPointer();
   setupEvents();
@@ -462,7 +480,7 @@ async function start() {
   T.event.listen('recording-changed', ({ payload }) => showRecording(payload === true));
   T.event.listen('recording-silent', () => {
     alertUntil = 0;
-    say("I hear only silence. Is the microphone allowed for Desktchi in the system's privacy settings?", 20_000);
+    say(tr('notes.silent'), 20_000);
   });
   await migrateCalendarLink();
   await refreshCalendar();
@@ -471,9 +489,11 @@ async function start() {
   setInterval(refreshCalendar, CALENDAR_REFRESH_MS);
 }
 
-// Opened in a plain browser (no Tauri): preview a mode with ?mode=egg|hatching|idle|walking&say=text
+// Opened in a plain browser (no Tauri): preview a mode with ?mode=egg|hatching|idle|walking&say=text&pet=caramelo
 function preview() {
   const q = new URLSearchParams(location.search);
+  if (PETS.includes(q.get('pet'))) settings.pet = q.get('pet');
+  showPet();
   setMode(q.get('mode') || 'idle');
   if (q.get('say')) say(q.get('say'), 0);
 }

@@ -11,118 +11,134 @@
     <h1>Desktchi</h1>
 
     <dl class="status" aria-live="polite">
-      <div><dt>Active time</dt><dd id="s-active">–</dd></div>
-      <div><dt>Egg</dt><dd id="s-egg">–</dd></div>
-      <div><dt>Next meeting</dt><dd id="s-meeting">–</dd></div>
+      <div><dt data-t="s.active">Active time</dt><dd id="s-active">–</dd></div>
+      <div><dt data-t="s.egg">Egg</dt><dd id="s-egg">–</dd></div>
+      <div><dt data-t="s.next">Next meeting</dt><dd id="s-meeting">–</dd></div>
     </dl>
     <p id="s-error" class="error" role="alert" hidden></p>
 
     <form id="form">
-      <label class="number">Break reminder after (hours of use)
-        <input name="maxHours" type="number" min="0.1" step="0.1" required>
-      </label>
-      <label class="number">Time away that counts as a break (minutes)
-        <input name="breakMinutes" type="number" min="1" step="1" required>
-      </label>
-      <label class="number">Egg hatches after (minutes)
-        <input name="hatchMinutes" type="number" min="1" step="1" required>
-      </label>
-      <label class="number">Warn before meetings (minutes)
-        <input name="remindMinutes" type="number" min="1" step="1" required>
-      </label>
-      <label>Calendar link (.ics)
-        <input name="icsUrl" type="password" placeholder="Paste your secret .ics link" autocomplete="off" spellcheck="false" aria-describedby="ics-help ics-error">
-        <small id="ics-help">Google Calendar: Settings → your calendar → “Secret address in iCal format”. Saved encrypted in your system keychain, never shown again.</small>
-      </label>
-      <p id="ics-error" class="error" role="alert" hidden></p>
-      <button type="button" id="remove-ics" hidden>Remove calendar link</button>
       <fieldset class="notes">
-        <legend>Help during the day</legend>
-        <label>When the pet speaks up
-          <select name="help" aria-describedby="help-help">
-            <option value="off">Only breaks and meeting alerts</option>
-            <option value="light">Also what is still open before a meeting</option>
-            <option value="on">Also the day: summary, breaks between meetings, old tasks, end of day</option>
+        <legend data-t="s.petAndLanguage">Pet and language</legend>
+        <label><span data-t="s.pet">Pet</span>
+          <select name="pet">
+            <option value="desktchi" data-t="s.pet.desktchi">Desktchi: hatches from an egg</option>
+            <option value="caramelo" data-t="s.pet.caramelo">Caramelo: a puppy that wakes up</option>
           </select>
         </label>
-        <small id="help-help">Uses your calendar and meeting notes, on this computer only.</small>
+        <label><span data-t="s.language">Language</span>
+          <select name="language">
+            <option value="auto" data-t="s.language.auto">Same as the system</option>
+            <option value="en">English</option>
+            <option value="pt">Português</option>
+          </select>
+        </label>
+      </fieldset>
+      <label class="number"><span data-t="s.maxHours">Break reminder after (hours of use)</span>
+        <input name="maxHours" type="number" min="0.1" step="0.1" required>
+      </label>
+      <label class="number"><span data-t="s.breakMinutes">Time away that counts as a break (minutes)</span>
+        <input name="breakMinutes" type="number" min="1" step="1" required>
+      </label>
+      <label class="number"><span data-t="s.hatchMinutes">Egg hatches after (minutes)</span>
+        <input name="hatchMinutes" type="number" min="1" step="1" required>
+      </label>
+      <label class="number"><span data-t="s.remindMinutes">Warn before meetings (minutes)</span>
+        <input name="remindMinutes" type="number" min="1" step="1" required>
+      </label>
+      <label><span data-t="s.ics">Calendar link (.ics)</span>
+        <input name="icsUrl" type="password" placeholder="Paste your secret .ics link" autocomplete="off" spellcheck="false" aria-describedby="ics-help ics-error">
+        <small id="ics-help" data-t="s.icsHelp">Google Calendar: Settings → your calendar → “Secret address in iCal format”. Saved encrypted in your system keychain, never shown again.</small>
+      </label>
+      <p id="ics-error" class="error" role="alert" hidden></p>
+      <button type="button" id="remove-ics" data-t="s.removeIcs" hidden>Remove calendar link</button>
+      <fieldset class="notes">
+        <legend data-t="s.helpTitle">Help during the day</legend>
+        <label><span data-t="s.help">When the pet speaks up</span>
+          <select name="help" aria-describedby="help-help">
+            <option value="off" data-t="s.help.off">Only breaks and meeting alerts</option>
+            <option value="light" data-t="s.help.light">Also what is still open before a meeting</option>
+            <option value="on" data-t="s.help.on">Also the day: summary, breaks between meetings, old tasks, end of day</option>
+          </select>
+        </label>
+        <small id="help-help" data-t="s.helpHelp">Uses your calendar and meeting notes, on this computer only.</small>
         <div class="hours">
-          <label class="number">Working day starts at (hour)
+          <label class="number"><span data-t="s.workStart">Working day starts at (hour)</span>
             <input name="workStart" type="number" min="0" max="23" step="1">
           </label>
-          <label class="number">Working day ends at (hour)
+          <label class="number"><span data-t="s.workEnd">Working day ends at (hour)</span>
             <input name="workEnd" type="number" min="1" max="24" step="1">
           </label>
         </div>
-        <label>Your name, as it shows up in meeting notes
+        <label><span data-t="s.myName">Your name, as it shows up in meeting notes</span>
           <input name="myName" type="text" autocomplete="name" spellcheck="false" placeholder="Ana">
         </label>
       </fieldset>
       <fieldset class="notes">
-        <legend>Meeting notes</legend>
-        <label class="check"><input name="notes" type="checkbox"> Offer to take notes before meetings</label>
-        <label>Transcription model
+        <legend data-t="s.notesTitle">Meeting notes</legend>
+        <label class="check"><input name="notes" type="checkbox"> <span data-t="s.notes">Offer to take notes before meetings</span></label>
+        <label><span data-t="s.model">Transcription model</span>
           <select name="notesModel" aria-describedby="model-status">
-            <option value="base">Base · 142 MB · fast, more mistakes</option>
-            <option value="small">Small · 466 MB · recommended</option>
-            <option value="medium">Medium · 1.5 GB · for a fast computer</option>
+            <option value="base" data-t="s.model.base">Base · 142 MB · fast, more mistakes</option>
+            <option value="small" data-t="s.model.small">Small · 466 MB · recommended</option>
+            <option value="medium" data-t="s.model.medium">Medium · 1.5 GB · for a fast computer</option>
           </select>
         </label>
         <p id="model-status" class="hint" role="status"></p>
-        <label class="check"><input name="keepAudio" type="checkbox"> Keep the audio next to the note</label>
+        <label class="check"><input name="keepAudio" type="checkbox"> <span data-t="s.keepAudio">Keep the audio next to the note</span></label>
         <div class="folder">
-          <span>Notes folder</span>
+          <span data-t="s.folder">Notes folder</span>
           <span id="notes-dir" class="path">–</span>
           <div class="buttons">
-            <button type="button" id="choose-notes-dir">Choose…</button>
-            <button type="button" id="reset-notes-dir">Use the default</button>
+            <button type="button" id="choose-notes-dir" data-t="s.choose">Choose…</button>
+            <button type="button" id="reset-notes-dir" data-t="s.default">Use the default</button>
           </div>
         </div>
-        <label>Summary, decisions, tasks and diagram
+        <label><span data-t="s.summary">Summary, decisions, tasks and diagram</span>
           <select name="summary" aria-describedby="summary-help">
-            <option value="off">Off: transcript only</option>
-            <option value="ollama">Ollama, on this computer</option>
-            <option value="claude">Claude API: sends the transcript to Anthropic</option>
+            <option value="off" data-t="s.summary.off">Off: transcript only</option>
+            <option value="ollama" data-t="s.summary.ollama">Ollama, on this computer</option>
+            <option value="claude" data-t="s.summary.claude">Claude API: sends the transcript to Anthropic</option>
           </select>
         </label>
-        <small id="summary-help">Ollama runs on this computer and needs the Ollama app. Claude needs an API key and is billed by Anthropic.</small>
-        <label data-summary="ollama">Ollama model
+        <small id="summary-help" data-t="s.summaryHelp">Ollama runs on this computer and needs the Ollama app. Claude needs an API key and is billed by Anthropic.</small>
+        <label data-summary="ollama"><span data-t="s.ollamaModel">Ollama model</span>
           <input name="ollamaModel" type="text" spellcheck="false" autocomplete="off" placeholder="llama3.1:8b">
         </label>
-        <label data-summary="claude">Claude API key
+        <label data-summary="claude"><span data-t="s.claudeKey">Claude API key</span>
           <input name="claudeKey" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-…" aria-describedby="claude-key-status">
         </label>
         <p id="claude-key-status" class="hint" data-summary="claude" role="status"></p>
-        <small>Only the microphone, transcribed on this computer. Tell everyone before you record.</small>
+        <small data-t="s.notesHelp">Only the microphone, transcribed on this computer. Tell everyone before you record.</small>
       </fieldset>
       <div class="save">
-        <button type="submit" class="primary">Save</button>
+        <button type="submit" class="primary" data-t="s.save">Save</button>
         <p id="saved" class="saved" role="status"></p>
       </div>
     </form>
 
     <details class="tests">
-      <summary>Try it</summary>
+      <summary data-t="s.try">Try it</summary>
       <div class="buttons">
-        <button type="button" data-command="hatch-now">Hatch now</button>
-        <button type="button" data-command="test-break">Test break reminder</button>
-        <button type="button" data-command="test-meeting">Test meeting alert</button>
+        <button type="button" data-command="hatch-now" data-t="s.hatchNow">Hatch now</button>
+        <button type="button" data-command="test-break" data-t="s.testBreak">Test break reminder</button>
+        <button type="button" data-command="test-meeting" data-t="s.testMeeting">Test meeting alert</button>
       </div>
     </details>
 
     <div class="end">
-      <button type="button" id="new-egg">New egg…</button>
-      <button type="button" id="quit" class="danger">Quit Desktchi</button>
+      <button type="button" id="new-egg" data-t="s.newEgg">New egg…</button>
+      <button type="button" id="quit" class="danger" data-t="s.quit">Quit Desktchi</button>
     </div>
 
-    <p class="about"><span id="version">Desktchi</span><br>New versions: <span class="address">github.com/caramelotech/desktchi/releases</span></p>
+    <p class="about"><span id="version">Desktchi</span><br><span data-t="s.newVersions">New versions:</span> <span class="address">github.com/caramelotech/desktchi/releases</span></p>
 
     <dialog id="new-egg-dialog" aria-labelledby="new-egg-title">
-      <h2 id="new-egg-title">Start over with a new egg?</h2>
-      <p>Your pet goes away and the active time goes back to zero. Your settings stay.</p>
+      <h2 id="new-egg-title" data-t="s.newEggTitle">Start over with a new egg?</h2>
+      <p data-t="s.newEggText">Your pet goes away and the active time goes back to zero. Your settings stay.</p>
       <form method="dialog">
-        <button autofocus>Keep my pet</button>
-        <button class="danger" data-command="reset-egg">New egg</button>
+        <button autofocus data-t="s.keepPet">Keep my pet</button>
+        <button class="danger" data-command="reset-egg" data-t="s.newEggConfirm">New egg</button>
       </form>
     </dialog>
   </main>

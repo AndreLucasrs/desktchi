@@ -104,7 +104,7 @@ test('a short gap between meetings gets a break, once', () => {
   const events = [{ ...meeting(10, 50), summary: 'A' }, { ...meeting(11, 30), summary: 'Retro' }];
   const session = {};
   assert.equal(meetingGap(events, on, {}, session, at(10, 49).getTime()), null);
-  assert.equal(meetingGap(events, on, {}, session, at(10, 50).getTime()), '10 mins until Retro. Stretch, get some water?');
+  assert.equal(meetingGap(events, on, {}, session, at(10, 50).getTime()), '10 min until Retro. Stretch, get some water?');
   assert.equal(meetingGap(events, on, {}, session, at(10, 51).getTime()), null);
   const backToBack = [meeting(10, 60), meeting(11, 30)];
   assert.equal(meetingGap(backToBack, on, {}, {}, at(11).getTime()), null, 'no gap: the meeting alert is enough');

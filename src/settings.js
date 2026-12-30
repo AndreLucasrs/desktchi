@@ -1,4 +1,17 @@
+import { resolveLang, t } from './i18n.js';
+
 const T = window.__TAURI__;
+// Language and pet come from the pet window, which owns the settings.
+let lang = resolveLang('auto', navigator.language);
+let pet = 'desktchi';
+const tr = (key, vars) => t(lang, key, vars, pet);
+
+function applyText() {
+  document.documentElement.lang = lang === 'pt' ? 'pt-BR' : 'en';
+  document.title = tr('s.title');
+  document.querySelectorAll('[data-t]').forEach((el) => { el.textContent = tr(el.dataset.t); });
+}
+applyText();
 const form = document.getElementById('form');
 const saved = document.getElementById('saved');
 const errorEl = document.getElementById('s-error');
@@ -19,11 +32,17 @@ function showIcsError(text) {
 icsInput.addEventListener('input', () => showIcsError(''));
 
 T.event.listen('settings-current', ({ payload }) => {
+  const changed = payload.settings.lang !== lang || payload.settings.pet !== pet;
+  lang = payload.settings.lang;
+  pet = payload.settings.pet;
+  if (changed) applyText();
   if (!editing) {
     for (const f of FIELDS) form.elements[f].value = payload.settings[f];
     form.elements.notes.checked = payload.settings.notes;
     form.elements.notesModel.value = payload.settings.notesModel;
     form.elements.keepAudio.checked = payload.settings.keepAudio;
+    form.elements.pet.value = payload.settings.pet;
+    form.elements.language.value = payload.settings.language;
     form.elements.summary.value = payload.settings.summary;
     form.elements.ollamaModel.value = payload.settings.ollamaModel;
     form.elements.help.value = payload.settings.help;
@@ -36,10 +55,10 @@ T.event.listen('settings-current', ({ payload }) => {
   document.getElementById('s-active').textContent = payload.status.active;
   document.getElementById('s-egg').textContent = payload.status.egg;
   document.getElementById('s-meeting').textContent = payload.status.nextMeeting;
-  icsInput.placeholder = payload.status.calendarLinked ? 'Saved ••••••  (paste a new link to replace it)' : 'Paste your secret .ics link';
+  icsInput.placeholder = tr(payload.status.calendarLinked ? 's.icsSaved' : 's.icsPlaceholder');
   removeIcs.hidden = !payload.status.calendarLinked;
   errorEl.hidden = !payload.status.calendarError;
-  errorEl.textContent = payload.status.calendarError ? `Calendar: ${payload.status.calendarError}` : '';
+  errorEl.textContent = payload.status.calendarError ? tr('s.calendarError', { error: payload.status.calendarError }) : '';
 });
 
 const saveSettings = () => T.event.emit('settings-save', {
@@ -47,6 +66,8 @@ const saveSettings = () => T.event.emit('settings-save', {
   notes: form.elements.notes.checked,
   notesModel: form.elements.notesModel.value,
   keepAudio: form.elements.keepAudio.checked,
+  pet: form.elements.pet.value,
+  language: form.elements.language.value,
   summary: form.elements.summary.value,
   ollamaModel: form.elements.ollamaModel.value.trim(),
   help: form.elements.help.value,
@@ -62,7 +83,7 @@ async function showSummary() {
   document.querySelectorAll('[data-summary]').forEach((el) => { el.hidden = el.dataset.summary !== choice; });
   if (choice === 'claude') {
     const saved = await T.core.invoke('has_claude_key').catch(() => false);
-    claudeKeyStatus.textContent = saved ? 'Key saved in your system keychain.' : 'No key saved yet.';
+    claudeKeyStatus.textContent = tr(saved ? 's.keySaved' : 's.keyMissing');
   }
 }
 form.elements.summary.addEventListener('change', showSummary);
@@ -82,10 +103,10 @@ async function showModel() {
     return s;
   }
   if (s.downloading) {
-    modelStatus.textContent = s.total ? `Downloading… ${mb(s.done)} of ${mb(s.total)}` : 'Downloading…';
+    modelStatus.textContent = s.total ? tr('s.downloadingOf', { done: mb(s.done), total: mb(s.total) }) : tr('s.downloading');
     modelTimer = setTimeout(showModel, 1000);
   } else {
-    modelStatus.textContent = s.downloaded ? 'Model ready.' : 'Downloads when you turn notes on and save.';
+    modelStatus.textContent = tr(s.downloaded ? 's.modelReady' : 's.modelLater');
   }
   return s;
 }
@@ -144,7 +165,7 @@ form.addEventListener('submit', async (e) => {
   showIcsError('');
   editing = false;
   saveSettings();
-  flash('Saved.');
+  flash(tr('s.saved'));
   if (form.elements.notes.checked && !(await showModel())?.downloaded) downloadModel();
 });
 
@@ -157,7 +178,7 @@ removeIcs.addEventListener('click', async () => {
   }
   showIcsError('');
   T.event.emit('pet-command', 'refresh-calendar');
-  flash('Calendar link removed.');
+  flash(tr('s.icsRemoved'));
 });
 
 document.querySelectorAll('[data-command]').forEach((b) => {

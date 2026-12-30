@@ -49,6 +49,13 @@ The pet then warns you before each meeting and when it starts. It checks the cal
 
 Anyone with this link can read your calendar, so don't share it.
 
+## Pet and language
+
+In **Settings → Pet and language**:
+
+- **Pet:** the Desktchi, which hatches from an egg, or the **Caramelo**, the Caramelo Tech mascot as a puppy that sleeps in a bed, wakes up and wags its tail, with the brand's headphones.
+- **Language:** English or Portuguese. By default it follows the system.
+
 ## Help during the day
 
 In **Settings → Help during the day**, choose how much the pet speaks up:

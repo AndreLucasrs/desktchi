@@ -1,6 +1,7 @@
 // Help during the day, with no DOM or Tauri. pet.js shows the results.
 // Notes come from the `notes_digest` command: title, date, open tasks, task and decision counts.
 import { upcoming } from './ics.js';
+import { locale, t } from './i18n.js';
 
 export const HELP_LEVELS = ['off', 'light', 'on'];
 export const WORK_DEFAULTS = { workStart: 8, workEnd: 18 };
@@ -18,8 +19,8 @@ const dateOf = (ymd) => {
   const [y, m, d] = ymd.split('-').map(Number);
   return new Date(y, m - 1, d);
 };
-const shortDate = (ymd) => dateOf(ymd).toLocaleDateString('en', { month: 'short', day: 'numeric' });
-const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+const shortDate = (ymd, lang) => dateOf(ymd).toLocaleDateString(locale(lang), { month: 'short', day: 'numeric' });
+const tx = (settings, key, vars) => t(settings.lang ?? 'en', key, vars, settings.pet);
 const allowed = (settings, state, kind, level) =>
   HELP_LEVELS.indexOf(settings.help) >= HELP_LEVELS.indexOf(level) && !(state.helpOff ?? []).includes(kind);
 
@@ -46,7 +47,7 @@ export function meetingContext(alert, notes, settings, state) {
   if (!last?.open.length) return null;
   const items = last.open.slice(0, 2).map((t) => (t.owner ? `${t.owner}: ${t.text}` : t.text));
   const more = last.open.length > 2 ? ` (+${last.open.length - 2})` : '';
-  return `Still open from ${shortDate(last.date)}: ${items.join('; ')}${more}`;
+  return tx(settings, 'help.context', { date: shortDate(last.date, settings.lang), items: items.join('; '), more });
 }
 
 // First free stretch of at least an hour between now and the end of the working day.
@@ -72,12 +73,12 @@ export function dailyBrief(events, notes, settings, state, now) {
   const left = upcoming(events, d, at(now, 24)).length;
   const free = freeTime(events, now, end);
   const lines = [
-    left ? `Today: ${plural(left, 'more meeting')}.` : 'No more meetings today.',
-    free ? `Free from ${clock(free[0])} to ${clock(free[1])}.` : `No free hour before ${end}:00.`,
+    left ? tx(settings, 'help.left', { n: left }) : tx(settings, 'help.noneLeft'),
+    free ? tx(settings, 'help.free', { from: clock(free[0]), to: clock(free[1]) }) : tx(settings, 'help.noFree', { end }),
   ];
   if (settings.myName?.trim()) {
     const n = mine(notes, settings).length;
-    lines.push(n ? `${plural(n, 'open task')} with your name in meeting notes.` : 'No open tasks with your name.');
+    lines.push(n ? tx(settings, 'help.mine', { n }) : tx(settings, 'help.mineNone'));
   }
   return lines;
 }
@@ -96,8 +97,8 @@ export function forgottenTasks(notes, settings, state, now) {
   state.forgottenDay = dayOf(d);
   const [first] = old;
   return [
-    `Open for ${first.days} days: ${first.text} (${first.note.title}, ${shortDate(first.note.date)}).`,
-    ...(old.length > 1 ? [`And ${plural(old.length - 1, 'more old task')} with your name.`] : []),
+    tx(settings, 'help.forgotten', { days: first.days, text: first.text, title: first.note.title, date: shortDate(first.note.date, settings.lang) }),
+    ...(old.length > 1 ? [tx(settings, 'help.forgottenMore', { n: old.length - 1 })] : []),
   ];
 }
 
@@ -113,10 +114,12 @@ export function endOfDay(events, notes, settings, state, now) {
   state.endDay = dayOf(d);
   const decisions = today.reduce((sum, n) => sum + (n.decisions ?? 0), 0);
   const tasks = today.reduce((sum, n) => sum + (n.tasks ?? 0), 0);
-  const lines = [`Today: ${plural(meetings, 'meeting')}, ${plural(today.length, 'note')}.`];
-  if (today.length) lines.push(`${plural(decisions, 'decision')} and ${plural(tasks, 'task')} in today's notes.`);
+  const lines = [tx(settings, 'help.day', { meetings: tx(settings, 'help.meetings', { n: meetings }), notes: tx(settings, 'help.notes', { n: today.length }) })];
+  if (today.length) {
+    lines.push(tx(settings, 'help.dayNotes', { decisions: tx(settings, 'help.decisions', { n: decisions }), tasks: tx(settings, 'help.tasks', { n: tasks }) }));
+  }
   const open = mine(today, settings).length;
-  if (open) lines.push(`${plural(open, 'of them')} with your name, still open.`);
+  if (open) lines.push(tx(settings, 'help.dayMine', { n: open }));
   return lines;
 }
 
@@ -136,7 +139,7 @@ export function meetingGap(events, settings, state, session, now) {
     if (session.gaps.has(key)) return null;
     session.gaps.add(key);
     const mins = Math.round((next.start - now) / MIN);
-    return `${plural(mins, 'min')} until ${next.summary || 'the next meeting'}. Stretch, get some water?`;
+    return tx(settings, 'help.gap', { mins, title: next.summary || tx(settings, 'help.nextMeeting') });
   }
   return null;
 }
